@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lab10 mmap · 知止不殆</title>
+<script>try{if(localStorage.getItem('driver-skin')==='dark')document.documentElement.dataset.skin='dark'}catch{}</script>
+<link rel="stylesheet" href="../../ui/style.css"><script defer src="../../ui/app.js"></script>
+</head>
+<body id="top">
+<header class="top"><div class="wrap bar">
+<a class="logo" href="../../index.html">知止不殆</a>
+<nav aria-label="主导航">
+<a class="" href="../../index.html">首页</a>
+<div class="drop"><button class="open-cols active" aria-expanded="false" aria-controls="menu">专栏 <svg class="icon down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="menu" hidden><a href="../../c/V4L2/index.html" class="mini">V4L2驱动框架</a><a href="../../c/xv6-2020/index.html" class="mini" aria-current="page">xv6 2020</a></div></div>
+<a class="" href="../../archive.html">归档</a>
+</nav>
+<div class="tools"><button class="find" aria-label="搜索文章"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><span>搜索文章</span><kbd>/</kbd></button>
+<button class="theme" aria-label="切换深浅主题" title="切换深浅主题"><svg class="icon moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.1 9.1 0 1 0 21 14Z"/></svg><svg class="icon sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button></div>
+</div></header>
+<main>
+<div class="wrap"><div class="crumb"><a href="../../index.html#columns">专栏索引</a><i class="sep">/</i><a href="index.html">xv6 2020</a><i class="sep">/</i>第 10 篇</div>
+<div class="reader"><article>
+<header class="byline"><h1>lab10 mmap</h1>
+<div><a href="index.html">xv6 2020</a><time datetime="2026-02-04">2026.02.04</time></div></header>
+<div class="prose"><h1 id="s1"><span class="section-no">1</span> mmap</h1>
+<h2 id="s2"><span class="section-no">1.1</span> 实验说明</h2>
+<p>（1）、问题背景：传统的文件读写方式数据需要经历 用户空间 → 内核空间 →磁盘 ；用户空间进入内核需要进行上下文切换，以及对磁盘的读写操作开销都巨大。如果频繁的对文件进行读写，那么这个过程的开销是巨大的。</p>
+<p>①、mmap为解决频繁读取文件开销巨大问题：他将需要频繁读写的文件数据块映射到一块特定的<strong>用户空间内存</strong>，映射成功之后接下来对文件的读写操作就转换为对用户空间内存的读写操作，数据只在用户空间中传递，这大大提高了效率。待文件使用完毕之后，通过<code>munmap</code>将这一块修改过的内存写回文件。</p>
+<p>②、mmap可以实现进程间的通信（IPC）：mmap对于传入MAP_SHARED标志的进程，如果他们映射了一个文件的同一个区域那么对于每一个调用mmap的进程，系统会把这一块文件区域映射到了同一块物理内存，所有进程就共享了这一块物理内存（只是这块物理内存对应不同进程的虚拟地址不同），所有进程对这块内存的读写操作是共享的，进而实现进程间的快速通信。（这一块实验没有要求实现）</p>
+<p>③、延迟加载/按需加载（惰性分配）：映射大文件的时候数据不会立马加载而是通过缺页异常，在访问时加载，对资源的消耗更加友好。</p>
+<p>（2）、官网说明</p>
+<p>mmap 和 munmap 系统调用允许 UNIX 程序对其地址空间进行详细控制。**它们可以用于在进程之间共享内存、将文件映射到进程的地址空间中，以及用于用户级缺页处理机制，**比如在课堂上讨论的垃圾回收算法。
+在这个实验中，你将为 xv6 添加 mmap 和 munmap，重点是实现内存映射文件功能。
+mmap 可以有很多种使用方式，但这个实验只需要支持与文件内存映射相关的一小部分功能：</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> *<span class="hljs-title function_">mmap</span><span class="hljs-params">(<span class="hljs-type">void</span> *addr, <span class="hljs-type">size_t</span> length, <span class="hljs-type">int</span> prot, <span class="hljs-type">int</span> flags, <span class="hljs-type">int</span> fd, <span class="hljs-type">off_t</span> offset)</span>;</span></span>
+</code></pre></figure><p>• 你可以假设 addr 总是为 0，表示应由内核决定映射文件的虚拟地址。mmap 返回这个地址，或者在失败时返回 0xffffffffffffffff。</p>
+<p>• length 是要映射的字节数，可能不同于文件的长度。</p>
+<p>• prot 指示内存应是否可读、可写和/或可执行；你可以假设 prot 是 PROT_READ 或 PROT_WRITE 或两者都有。</p>
+<p>• flags 将是 MAP_SHARED（表示对映射内存的修改应写回文件）或 MAP_PRIVATE(不写回)你不需要处理 flags 的其他位。</p>
+<p>• fd 是要映射的文件的打开文件描述符。</p>
+<p>• 你可以假设 offset 为 0（即映射从文件的起始位置开始）。</p>
+<p>如果多个进程映射了同一个 MAP_SHARED 文件，它们不共享物理页面也没有问题。</p>
+<p>munmap(addr, length) 应移除该地址范围内的 mmap 映射。如果进程修改了这段内存，并且是以 MAP_SHARED 映射的，那么这些修改应写回文件。一个 munmap 调用可能只覆盖一个 mmap 区域的一部分，但你可以假设它只会取消映射开头、结尾，或整个区域（不会在中间打洞）。</p>
+<p>你应实现足够的 mmap 和 munmap 功能以使 mmaptest 测试程序能够工作。mmaptest 没有使用的功能你就不必实现。</p>
+<ul>
+<li>官网的一些提示</li>
+</ul>
+<ol>
+<li>先在 UPROGS 中添加 _mmaptest，并实现 mmap 和 munmap 系统调用，使 user/mmaptest.c 能够编译通过。此时先让 mmap 和 munmap 返回错误。我们已在 kernel/fcntl.h 中定义了 PROT_READ 等常量。运行 mmaptest，它会在第一次调用 mmap 时失败。</li>
+<li>像懒分配实验那样，懒惰地填充页表，也就是说，mmap 不应该立即分配物理内存或读取文件内容。相反，应在页错误处理代码（usertrap 或其调用函数）中完成这一步。这样做的原因是为了使大文件的 mmap 操作足够快，且可以支持映射大于物理内存的文件。</li>
+<li>跟踪每个进程通过 mmap 映射了什么。定义一个结构体表示虚拟内存区域（VMA，Lecture 15中讲过），记录地址、长度、权限、文件等信息。由于 xv6 内核没有动态内存分配器，可以使用一个固定大小的 VMA 数组，动态分配其中的元素。大小为 16 应该足够。</li>
+<li>实现 mmap：在进程地址空间中找到一个未使用的区域用于映射文件，并将一个 VMA 添加到进程的映射区域表中。VMA 中应包含指向映射文件的 struct file 指针；mmap 应增加文件的引用计数（提示：参见 filedup）。此时运行 mmaptest，第一个 mmap 应成功，但第一次访问映射内存会触发缺页错误并导致程序被杀死。</li>
+<li>添加代码，在访问 mmap 区域时触发页错误后分配物理页、从文件中读取 4096 字节到该页，并将其映射到用户空间。用 readi 读取文件，它接受偏移参数（但你需要加锁/解锁传给 readi 的 inode）。别忘了为该页设置正确的权限。运行 mmaptest，应该会执行到第一个 munmap。</li>
+<li>实现 munmap：查找指定地址范围的 VMA，取消映射指定的页面（提示：使用 uvmunmap）。如果这次 munmap 移除了之前 mmap 的所有页面，应减少相关文件结构的引用计数。如果取消映射的页被修改过，且是以 MAP_SHARED 映射的，应将该页写回文件。可参考 filewrite 的实现。</li>
+<li>理想情况下，只有在页面被实际修改后，才写回 MAP_SHARED 页面。RISC-V 页表项中的 D（dirty）位表明该页是否被写过。不过，mmaptest 并不检查未修改页面是否被写回，因此即使不检查 D 位，写回所有页也能通过测试。</li>
+<li>修改 exit，让进程退出时像调用了 munmap 一样取消所有映射区域。此时运行 mmaptest，mmap_test 应该能通过，但 fork_test可能仍然失败。</li>
+<li>修改 fork，确保子进程拥有和父进程一样的映射区域。不要忘了增加每个 VMA 所指 struct file 的引用计数。在子进程页错误处理器中，为页面分配新的物理页是可以的（不与父进程共享）。共享物理页更酷，但实现更复杂。此时运行 mmaptest，应能通过 mmap_test 和 fork_test。</li>
+<li>最后运行 usertests，确保所有功能仍然正常工作。</li>
+</ol>
+<h2 id="s3"><span class="section-no">1.2</span> 实验思路</h2>
+<h3 id="s-1-2-1"><span class="section-no">1.2.1</span> 添加mmap和munmap的系统调用</h3>
+<p>1、在user/user.h中申明：</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span>* <span class="hljs-title function_">mmap</span><span class="hljs-params">(<span class="hljs-type">void</span>*, <span class="hljs-type">int</span> , <span class="hljs-type">int</span> , <span class="hljs-type">int</span> , <span class="hljs-type">int</span> , <span class="hljs-type">int</span> )</span>;      <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">munmap</span><span class="hljs-params">(<span class="hljs-type">void</span>*, <span class="hljs-type">int</span>)</span>;</span></span>
+</code></pre></figure><p>2、在user/usys.pl中添加入口</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">entry(<span class="hljs-string">&quot;mmap&quot;</span>);</span></span>
+<span class="source-row" data-line="2"><span class="source-text">entry(<span class="hljs-string">&quot;munmap&quot;</span>);</span></span>
+</code></pre></figure><p>3、在kernel/syscall.h中添加系统调用号</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> SYS_mmap   <span class="hljs-number">22</span>   <span class="hljs-comment">//lab10</span></span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> SYS_munmap <span class="hljs-number">23</span></span></span></span>
+</code></pre></figure><p>4、修改kernel/syscall.c</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　7 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-keyword">extern</span> uint64 <span class="hljs-title function_">sys_mmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span>;   <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-keyword">extern</span> uint64 <span class="hljs-title function_">sys_munmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span>;</span></span>
+<span class="source-row" data-line="3"><span class="source-text"></span></span>
+<span class="source-row" data-line="4"><span class="source-text"><span class="hljs-type">static</span> <span class="hljs-title function_">uint64</span> <span class="hljs-params">(*syscalls[])</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span> = {</span></span>
+<span class="source-row" data-line="5"><span class="source-text">[SYS_mmap]    sys_mmap,   <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">[SYS_munmap]  sys_munmap,</span></span>
+<span class="source-row" data-line="7"><span class="source-text">};</span></span>
+</code></pre></figure><p>5、在kernel/sysfile.c里添加系统调用的具体形式</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　8 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">uint64 <span class="hljs-title function_">sys_mmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">{</span></span>
+<span class="source-row" data-line="3"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="4"><span class="source-text">}</span></span>
+<span class="source-row" data-line="5"><span class="source-text">uint64 <span class="hljs-title function_">sys_munmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">{</span></span>
+<span class="source-row" data-line="7"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="8"><span class="source-text">}</span></span>
+</code></pre></figure><p>6、在makefile里添加</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　4 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">UPROGS=\</span></span>
+<span class="source-row" data-line="2"><span class="source-text">    ...</span></span>
+<span class="source-row" data-line="3"><span class="source-text">	$U/_zombie\</span></span>
+<span class="source-row" data-line="4"><span class="source-text">	$U/_mmaptest\</span></span>
+</code></pre></figure><p>这个时候执行<code>make qeum</code>应该是可以通过了</p>
+<h3 id="s-1-2-2"><span class="section-no">1.2.2</span> 实现sys_mmap</h3>
+<p>1、在keernel/proc.h中定义vam结构体：记录地址、长度、权限、文件等信息。</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　9 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab10 vam内存映射块</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span> {</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file</span>* <span class="hljs-title">file</span>;</span>    <span class="hljs-comment">//需要映射文件的文件描述符</span></span></span>
+<span class="source-row" data-line="4"><span class="source-text">  uint length;          <span class="hljs-comment">//需要映射的文件大小</span></span></span>
+<span class="source-row" data-line="5"><span class="source-text">  uint64 addr;          <span class="hljs-comment">//映射到用户空间的虚拟地址addr</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-type">int</span> port;             <span class="hljs-comment">//标记该被映射内存的读写权限</span></span></span>
+<span class="source-row" data-line="7"><span class="source-text">  uint offset;          <span class="hljs-comment">//映射从文件的offset位置开始(4096的整数倍)</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-type">int</span> flags;            <span class="hljs-comment">//标记对内存映射的修改是否需要同步到文件</span></span></span>
+<span class="source-row" data-line="9"><span class="source-text">};</span></span>
+</code></pre></figure><p>2、每个进程都有自己的vam，这里为每个进程分配16个，在keernel/proc.h中添加</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　5 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-meta">#definfe NVAM	16</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span> {</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">...</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span> <span class="hljs-title">vam</span>[<span class="hljs-title">NVAM</span>];</span>   <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="5"><span class="source-text">};</span></span>
+</code></pre></figure><p>3、sys_mmap核心功能实现：</p>
+<p>①、我们需要在进程的页表上划分一段合适的虚拟地址空间用于文件的映射</p>
+<p>②、寻找空闲的vam，为其分配合适的虚拟地址空间，保证两块vam不重叠</p>
+<p>③、我们只需要修改vam不需要为他分配实际的物理内存，等到触发页错误的时候在分配。</p>
+<p>①：我们在trapframe之下为其分配16 PGSIZE大小的内存作为文件映射区</p>
+<p>在kernel/memlayout.h中定义</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> MMAPBASE (TRAPFRAME - <span class="hljs-number">16</span> * PGSIZE)      <span class="hljs-comment">//lab10 mmap映射区的起始地址</span></span></span></span>
+</code></pre></figure><p>②、在kernel/sysfile.c中实现sys_mmap</p>
+<figure class="code compact" style="--digits:3ch"><figcaption><span>C　110 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab10 </span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">uint64 <span class="hljs-title function_">sys_mmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  uint64 addr = <span class="hljs-number">0</span>;    <span class="hljs-comment">//用户空间传入地址</span></span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-type">int</span> length, flags, port, offset, fd;      <span class="hljs-comment">//用于保存用户空间系统调用的传入参数</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file</span>* <span class="hljs-title">file</span>;</span></span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-type">int</span> i, is_find = <span class="hljs-number">0</span>;         <span class="hljs-comment">//is_find标记是否找到了合适的vam</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span>* <span class="hljs-title">vam</span> =</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span>* <span class="hljs-title">p</span> =</span> myproc();</span></span>
+<span class="source-row" data-line="10"><span class="source-text">  <span class="hljs-comment">//获取用户空间系统调用传入参数</span></span></span>
+<span class="source-row" data-line="11"><span class="source-text">  <span class="hljs-keyword">if</span> (argaddr(<span class="hljs-number">0</span>, &amp;addr) &lt; <span class="hljs-number">0</span> || argint(<span class="hljs-number">1</span>, &amp;length) &lt; <span class="hljs-number">0</span> || argint(<span class="hljs-number">2</span>, &amp;port) &lt; <span class="hljs-number">0</span> || argint(<span class="hljs-number">3</span>, &amp;flags) &lt; <span class="hljs-number">0</span> || argint(<span class="hljs-number">4</span>, &amp;fd) &lt;<span class="hljs-number">0</span> || argint(<span class="hljs-number">5</span>, &amp;offset) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="12"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="14"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="15"><span class="source-text">  file = p-&gt;ofile[fd];    <span class="hljs-comment">//获取待映射文件的文件描述符</span></span></span>
+<span class="source-row" data-line="16"><span class="source-text">  <span class="hljs-comment">//安全检查</span></span></span>
+<span class="source-row" data-line="17"><span class="source-text">  <span class="hljs-keyword">if</span> (offset % PGSIZE)      <span class="hljs-comment">//偏移必须是整数个页大小</span></span></span>
+<span class="source-row" data-line="18"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="19"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="20"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="21"><span class="source-text"></span></span>
+<span class="source-row" data-line="22"><span class="source-text">  <span class="hljs-keyword">if</span> (length &lt;<span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="23"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="24"><span class="source-text">  <span class="hljs-comment">//不能将不可写文件映射为MAP_SHARED</span></span></span>
+<span class="source-row" data-line="25"><span class="source-text">  <span class="hljs-keyword">if</span> (file-&gt;writable == <span class="hljs-number">0</span> &amp;&amp; (flags &amp; MAP_SHARED) &amp;&amp; (port &amp; PROT_WRITE))</span></span>
+<span class="source-row" data-line="26"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="27"><span class="source-text"></span></span>
+<span class="source-row" data-line="28"><span class="source-text">  <span class="hljs-keyword">if</span> (file-&gt;readable == <span class="hljs-number">0</span> &amp;&amp; (port &amp; PROT_READ))    <span class="hljs-comment">//必须全部可读</span></span></span>
+<span class="source-row" data-line="29"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="30"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="31"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="32"><span class="source-text">    </span></span>
+<span class="source-row" data-line="33"><span class="source-text">  </span></span>
+<span class="source-row" data-line="34"><span class="source-text">  <span class="hljs-comment">//寻找空闲的vam块</span></span></span>
+<span class="source-row" data-line="35"><span class="source-text">  <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="36"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="37"><span class="source-text">    <span class="hljs-keyword">if</span> (p-&gt;vam[i].addr == <span class="hljs-number">0</span>)    <span class="hljs-comment">//还没被使用过</span></span></span>
+<span class="source-row" data-line="38"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="39"><span class="source-text">      vam = &amp;p-&gt;vam[i];</span></span>
+<span class="source-row" data-line="40"><span class="source-text">      <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="41"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="42"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="43"><span class="source-text">  <span class="hljs-comment">//没有找到空的vam</span></span></span>
+<span class="source-row" data-line="44"><span class="source-text">  <span class="hljs-keyword">if</span> (!vam)   </span></span>
+<span class="source-row" data-line="45"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="46"><span class="source-text">  </span></span>
+<span class="source-row" data-line="47"><span class="source-text">  <span class="hljs-comment">//如果addr = 0由内核自动分配内存映射文件，如果addr！=0则用用户指定的addr进行映射</span></span></span>
+<span class="source-row" data-line="48"><span class="source-text">  <span class="hljs-keyword">if</span> (addr != <span class="hljs-number">0</span>)     </span></span>
+<span class="source-row" data-line="49"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="50"><span class="source-text">    vam-&gt;addr = addr;     <span class="hljs-comment">//用户设置的addr</span></span></span>
+<span class="source-row" data-line="51"><span class="source-text">    <span class="hljs-keyword">if</span> (addr + length &lt; TRAPFRAME)</span></span>
+<span class="source-row" data-line="52"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="53"><span class="source-text">      is_find = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="54"><span class="source-text">      <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="55"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="56"><span class="source-text">        <span class="hljs-comment">//注意这里不能加等号，因为vam的区间是[addr,addr + length)左闭右开的</span></span></span>
+<span class="source-row" data-line="57"><span class="source-text">        <span class="hljs-keyword">if</span> (addr &lt; p-&gt;vam[i].addr + p-&gt;vam[i].length &amp;&amp; addr + length &gt; p-&gt;vam[i].addr)</span></span>
+<span class="source-row" data-line="58"><span class="source-text">        {</span></span>
+<span class="source-row" data-line="59"><span class="source-text">          <span class="hljs-comment">//与现存的映射块重叠了</span></span></span>
+<span class="source-row" data-line="60"><span class="source-text">          is_find = <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="61"><span class="source-text">          <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="62"><span class="source-text">        }</span></span>
+<span class="source-row" data-line="63"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="64"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="65"><span class="source-text">    </span></span>
+<span class="source-row" data-line="66"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="67"><span class="source-text">  <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="68"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="69"><span class="source-text">    <span class="hljs-comment">//内核自己分配内存</span></span></span>
+<span class="source-row" data-line="70"><span class="source-text">    <span class="hljs-comment">//这里mmap规定offset必须是页大小的整数倍，我们给他映射的虚拟地址也是从页边界开始</span></span></span>
+<span class="source-row" data-line="71"><span class="source-text">    addr = MMAPBASE;</span></span>
+<span class="source-row" data-line="72"><span class="source-text">    <span class="hljs-keyword">while</span> (addr + length &lt; TRAPFRAME)</span></span>
+<span class="source-row" data-line="73"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="74"><span class="source-text">      is_find = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="75"><span class="source-text">      <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="76"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="77"><span class="source-text">        <span class="hljs-comment">//注意这里不能加等号，因为vam的区间是[addr,addr + length)左闭右开的</span></span></span>
+<span class="source-row" data-line="78"><span class="source-text">        <span class="hljs-keyword">if</span> (addr &lt; p-&gt;vam[i].addr + p-&gt;vam[i].length &amp;&amp; addr + length &gt; p-&gt;vam[i].addr)</span></span>
+<span class="source-row" data-line="79"><span class="source-text">        {</span></span>
+<span class="source-row" data-line="80"><span class="source-text">          <span class="hljs-comment">//与现存的映射块重叠了</span></span></span>
+<span class="source-row" data-line="81"><span class="source-text">          is_find = <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="82"><span class="source-text">          <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="83"><span class="source-text">        }</span></span>
+<span class="source-row" data-line="84"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="85"><span class="source-text"></span></span>
+<span class="source-row" data-line="86"><span class="source-text">      <span class="hljs-keyword">if</span> (is_find)    <span class="hljs-comment">//如果当前的addr合适，那么break</span></span></span>
+<span class="source-row" data-line="87"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="88"><span class="source-text">        <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="89"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="90"><span class="source-text">      <span class="hljs-keyword">else</span>{</span></span>
+<span class="source-row" data-line="91"><span class="source-text">        addr += PGSIZE;     <span class="hljs-comment">//保证虚拟地址从页边界开始映射</span></span></span>
+<span class="source-row" data-line="92"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="93"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="94"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="95"><span class="source-text">  </span></span>
+<span class="source-row" data-line="96"><span class="source-text">  <span class="hljs-keyword">if</span> (is_find)    <span class="hljs-comment">//如果找到了合适的映射空间</span></span></span>
+<span class="source-row" data-line="97"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="98"><span class="source-text">    vam-&gt;addr = addr;</span></span>
+<span class="source-row" data-line="99"><span class="source-text">    vam-&gt;flags = flags;</span></span>
+<span class="source-row" data-line="100"><span class="source-text">    vam-&gt;length = length;</span></span>
+<span class="source-row" data-line="101"><span class="source-text">    vam-&gt;offset = offset;</span></span>
+<span class="source-row" data-line="102"><span class="source-text">    vam-&gt;port = port;</span></span>
+<span class="source-row" data-line="103"><span class="source-text">    vam-&gt;file = file;</span></span>
+<span class="source-row" data-line="104"><span class="source-text"></span></span>
+<span class="source-row" data-line="105"><span class="source-text">    filedup(vam-&gt;file);   <span class="hljs-comment">//增加fd的引用计数</span></span></span>
+<span class="source-row" data-line="106"><span class="source-text">    </span></span>
+<span class="source-row" data-line="107"><span class="source-text">    <span class="hljs-keyword">return</span> addr;          <span class="hljs-comment">//返回映射的虚拟地址</span></span></span>
+<span class="source-row" data-line="108"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="109"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="110"><span class="source-text">}</span></span>
+</code></pre></figure><p>注意：vam的区间是[addr, addr + length)；结束的时候别忘了增加文件描述符的引用次数，避免文件描述符被释放在unmap的时候无法将修改写回文件。</p>
+<h3 id="s-1-2-3"><span class="section-no">1.2.3</span> 实现lazy allocation</h3>
+<p>①、通过va找到对应的vam，并且为va对应的页分配物理内存pa</p>
+<p>②、从vam中找到需要拷贝的文件数据块在文件中的偏移<code>vam-&gt;offset + (va - vam-&gt;addr)</code></p>
+<p>③、调用<code>readi</code>将文件数据读取到va映射的物理内存上，注意每次读取都是读取一个页大小的数据</p>
+<p>⑤、调用<code>mapages</code>将va映射到物理内存pa上去</p>
+<p>⑥、PORT标志位并不等同于PTE标志位，使用时需要转换。但实际上，PORT标志位右移一位，就转换成了PTE标志位</p>
+<p>注意：对于待映射数据大小不足一页的情况，每次都映射一个页的内容可能会将文件中不需要的部分页映射到内存里，但是这无伤大雅，需要注意的是对于不需要映射的部分，写回文件的时候不能一起写入。</p>
+<ul>
+<li>在kernel/riscv.h中添加</li>
+</ul>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab10 把port转换为pte</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> PORT2PTE(port) (port &lt;&lt; <span class="hljs-number">1</span>)</span></span></span>
+</code></pre></figure><ul>
+<li>在kernel/trap.c中实现内存的动态分配</li>
+</ul>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　88 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">usertrap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">......</span></span>
+<span class="source-row" data-line="5"><span class="source-text">    syscall();</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  } <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>((which_dev = devintr()) != <span class="hljs-number">0</span>){</span></span>
+<span class="source-row" data-line="7"><span class="source-text">    <span class="hljs-comment">// ok</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  } </span></span>
+<span class="source-row" data-line="9"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>(r_scause() == <span class="hljs-number">12</span> || r_scause() == <span class="hljs-number">13</span> || r_scause() == <span class="hljs-number">15</span>)</span></span>
+<span class="source-row" data-line="10"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">    uint64 va = r_stval();      <span class="hljs-comment">//读取发生页错误的虚拟地址</span></span></span>
+<span class="source-row" data-line="13"><span class="source-text">    uint64 pa = <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="14"><span class="source-text">    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span>* <span class="hljs-title">vam</span> =</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="15"><span class="source-text">    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">inode</span>* <span class="hljs-title">ip</span>;</span></span></span>
+<span class="source-row" data-line="16"><span class="source-text">    <span class="hljs-type">int</span> flags = <span class="hljs-number">0</span>;     <span class="hljs-comment">//映射页权限</span></span></span>
+<span class="source-row" data-line="17"><span class="source-text">    <span class="hljs-type">int</span> i;</span></span>
+<span class="source-row" data-line="18"><span class="source-text"></span></span>
+<span class="source-row" data-line="19"><span class="source-text">    <span class="hljs-comment">//找到va对应的vam</span></span></span>
+<span class="source-row" data-line="20"><span class="source-text">    <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="22"><span class="source-text">      <span class="hljs-keyword">if</span> (va &gt;= p-&gt;vam[i].addr &amp;&amp; va &lt; p-&gt;vam[i].addr + p-&gt;vam[i].length) <span class="hljs-comment">//注意边界左闭右开</span></span></span>
+<span class="source-row" data-line="23"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="24"><span class="source-text">        vam = &amp;p-&gt;vam[i];</span></span>
+<span class="source-row" data-line="25"><span class="source-text">        <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="26"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="27"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="28"><span class="source-text">    <span class="hljs-keyword">if</span> (!vam)     </span></span>
+<span class="source-row" data-line="29"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="30"><span class="source-text">      <span class="hljs-comment">//没找到vam</span></span></span>
+<span class="source-row" data-line="31"><span class="source-text">      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;err vam\n&quot;</span>);</span></span>
+<span class="source-row" data-line="32"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="33"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="34"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="35"><span class="source-text"></span></span>
+<span class="source-row" data-line="36"><span class="source-text">    <span class="hljs-comment">//分配物理页</span></span></span>
+<span class="source-row" data-line="37"><span class="source-text">    <span class="hljs-keyword">if</span> ((pa = (uint64)kalloc()) != <span class="hljs-number">0</span>) </span></span>
+<span class="source-row" data-line="38"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="39"><span class="source-text">      <span class="hljs-comment">//虚拟地址有效并且物理内存未耗尽  </span></span></span>
+<span class="source-row" data-line="40"><span class="source-text">      va = PGROUNDDOWN(va);     <span class="hljs-comment">//页对齐</span></span></span>
+<span class="source-row" data-line="41"><span class="source-text">      <span class="hljs-built_in">memset</span>((<span class="hljs-type">void</span>*)pa, <span class="hljs-number">0</span>, PGSIZE);</span></span>
+<span class="source-row" data-line="42"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="43"><span class="source-text">    <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="44"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="45"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="46"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="47"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="48"><span class="source-text">    </span></span>
+<span class="source-row" data-line="49"><span class="source-text">    <span class="hljs-comment">//把文件写入vam内存</span></span></span>
+<span class="source-row" data-line="50"><span class="source-text">    ip = vam-&gt;file-&gt;ip;</span></span>
+<span class="source-row" data-line="51"><span class="source-text">    ilock(ip);      <span class="hljs-comment">//操作inode前需要加锁</span></span></span>
+<span class="source-row" data-line="52"><span class="source-text">    </span></span>
+<span class="source-row" data-line="53"><span class="source-text">    <span class="hljs-comment">//一次最多读取一页文件数据到内存</span></span></span>
+<span class="source-row" data-line="54"><span class="source-text">    <span class="hljs-comment">//文件和虚拟内存还有物理内存都是页对齐的</span></span></span>
+<span class="source-row" data-line="55"><span class="source-text">    <span class="hljs-comment">//vam-&gt;offset对应vam-&gt;addr，va - vam-&gt;addr只可能是4096的整数倍</span></span></span>
+<span class="source-row" data-line="56"><span class="source-text">    <span class="hljs-keyword">if</span> (readi(ip, <span class="hljs-number">0</span>, pa, vam-&gt;offset + (va - vam-&gt;addr), PGSIZE) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="57"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="58"><span class="source-text">      kfree((<span class="hljs-type">char</span>*)pa);</span></span>
+<span class="source-row" data-line="59"><span class="source-text">      iunlock(ip);</span></span>
+<span class="source-row" data-line="60"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="61"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="62"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="63"><span class="source-text">    iunlock(ip);</span></span>
+<span class="source-row" data-line="64"><span class="source-text"></span></span>
+<span class="source-row" data-line="65"><span class="source-text">    <span class="hljs-comment">//物理内存映射到虚拟地址</span></span></span>
+<span class="source-row" data-line="66"><span class="source-text">    flags = (PORT2PTE(vam-&gt;port) | PTE_U);    <span class="hljs-comment">//设置映射页权限</span></span></span>
+<span class="source-row" data-line="67"><span class="source-text">    <span class="hljs-keyword">if</span> (mappages(p-&gt;pagetable, va, PGSIZE, pa, flags) != <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="68"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="69"><span class="source-text">      kfree((<span class="hljs-type">char</span>*)pa);</span></span>
+<span class="source-row" data-line="70"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="71"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="72"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="73"><span class="source-text">    </span></span>
+<span class="source-row" data-line="74"><span class="source-text">  } <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="75"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;usertrap(): unexpected scause %p pid=%d\n&quot;</span>, r_scause(), p-&gt;pid);</span></span>
+<span class="source-row" data-line="76"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;            sepc=%p stval=%p\n&quot;</span>, r_sepc(), r_stval());</span></span>
+<span class="source-row" data-line="77"><span class="source-text">    p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="78"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="79"><span class="source-text">end:</span></span>
+<span class="source-row" data-line="80"><span class="source-text">  <span class="hljs-keyword">if</span>(p-&gt;killed)</span></span>
+<span class="source-row" data-line="81"><span class="source-text">    <span class="hljs-built_in">exit</span>(<span class="hljs-number">-1</span>);</span></span>
+<span class="source-row" data-line="82"><span class="source-text"></span></span>
+<span class="source-row" data-line="83"><span class="source-text">  <span class="hljs-comment">// give up the CPU if this is a timer interrupt.</span></span></span>
+<span class="source-row" data-line="84"><span class="source-text">  <span class="hljs-keyword">if</span>(which_dev == <span class="hljs-number">2</span>)</span></span>
+<span class="source-row" data-line="85"><span class="source-text">    yield();</span></span>
+<span class="source-row" data-line="86"><span class="source-text"></span></span>
+<span class="source-row" data-line="87"><span class="source-text">  usertrapret();</span></span>
+<span class="source-row" data-line="88"><span class="source-text">}</span></span>
+</code></pre></figure><h3 id="s-1-2-4"><span class="section-no">1.2.4</span> 实现sys_unmap</h3>
+<p>①、通过传入参数addr和length找到对应的vam</p>
+<p>②、遍历vam的每一页，需要先判断是否有映射（可能映射了但是没有分配物理页），对于映射了的page，取消映射，对于没有映射的直接跳过</p>
+<p>③、取消映射可能取消的是vam的一部分，且munmap要么包含mmap区域的头部，要么包含尾部，要么解除整个区域，而不会出现在mmap区域内打洞的情况。故不用担心munmap会将一个mmap区域一分为二，从而需要多出一个VMA存储。我们需要根据取消映射的范围修改vam里的addr和length参数；如果将整个vam都取消了，那么要记得释放vam，关闭文件fileclose。</p>
+<p>④、注意对于数据不满一整页的情况，不能多写</p>
+<ul>
+<li>在kernel/vm.c中添加unmap_write()函数：</li>
+</ul>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　41 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab10 unmap_write</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">unmap_write</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> vam* vam, uint64 addr, uint length)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span>* <span class="hljs-title">p</span> =</span> myproc();</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-type">pte_t</span>* pte;</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  uint64 a, write_size;</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-comment">//遍历页表addr~addr+length的每一页，如果存在映射那么取消映射写回文件</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-keyword">for</span> (a = addr; a &lt; addr + length; a += PGSIZE)</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    <span class="hljs-keyword">if</span> ((pte = walk(p-&gt;pagetable, a, <span class="hljs-number">0</span>)) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="12"><span class="source-text">      <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="14"><span class="source-text">      </span></span>
+<span class="source-row" data-line="15"><span class="source-text">    <span class="hljs-keyword">if</span> ((*pte &amp; PTE_V) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="16"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="17"><span class="source-text">      <span class="hljs-comment">//没有映射</span></span></span>
+<span class="source-row" data-line="18"><span class="source-text">      <span class="hljs-keyword">continue</span>;</span></span>
+<span class="source-row" data-line="19"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="20"><span class="source-text">    <span class="hljs-comment">//取消映射写回文件，注意判断最后不足一页的情况</span></span></span>
+<span class="source-row" data-line="21"><span class="source-text">    <span class="hljs-keyword">if</span> (addr + length - a &gt;= PGSIZE)</span></span>
+<span class="source-row" data-line="22"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="23"><span class="source-text">      write_size = PGSIZE;</span></span>
+<span class="source-row" data-line="24"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="25"><span class="source-text">    <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="26"><span class="source-text">      write_size = addr + length - a;</span></span>
+<span class="source-row" data-line="27"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="28"><span class="source-text"></span></span>
+<span class="source-row" data-line="29"><span class="source-text">    <span class="hljs-keyword">if</span> (vam-&gt;file-&gt;writable != <span class="hljs-number">0</span>)	<span class="hljs-comment">//判断文件是否可写，将内存数据全部写回</span></span></span>
+<span class="source-row" data-line="30"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="31"><span class="source-text">      <span class="hljs-keyword">if</span> (filewrite(vam-&gt;file, a, write_size) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="32"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="33"><span class="source-text">        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;err file_write\n&quot;</span>);      <span class="hljs-comment">//测试</span></span></span>
+<span class="source-row" data-line="34"><span class="source-text">        <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="35"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="36"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="37"><span class="source-text">    uvmunmap(p-&gt;pagetable, a, <span class="hljs-number">1</span>, <span class="hljs-number">1</span>);    <span class="hljs-comment">//取消映射，并释放内存物理页</span></span></span>
+<span class="source-row" data-line="38"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="39"><span class="source-text">  </span></span>
+<span class="source-row" data-line="40"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="41"><span class="source-text">}</span></span>
+</code></pre></figure><p>同时在kernel/defs.h中申明</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">unmap_write</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> vam*, uint64, uint)</span>;</span></span>
+</code></pre></figure><p>注意：这里我们先不进行脏页的处理，直接将数据全部写回文件。</p>
+<ul>
+<li>在kernel/sysfile.c中实现sys_munmap</li>
+</ul>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　59 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">uint64 <span class="hljs-title function_">sys_munmap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">{</span></span>
+<span class="source-row" data-line="3"><span class="source-text">  </span></span>
+<span class="source-row" data-line="4"><span class="source-text">  uint64 addr;</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-type">int</span> length;</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span>* <span class="hljs-title">vam</span> =</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span>* <span class="hljs-title">p</span>;</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-type">int</span> i;</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  <span class="hljs-comment">//获取用户层系统调用传入参数</span></span></span>
+<span class="source-row" data-line="10"><span class="source-text">  <span class="hljs-keyword">if</span> (argaddr(<span class="hljs-number">0</span>, &amp;addr) &lt; <span class="hljs-number">0</span> || argint(<span class="hljs-number">1</span>, &amp;length) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="11"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="12"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="13"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="14"><span class="source-text">  <span class="hljs-keyword">if</span> (addr % PGSIZE)    <span class="hljs-comment">//addr需要是页对齐的</span></span></span>
+<span class="source-row" data-line="15"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="16"><span class="source-text">  p = myproc();</span></span>
+<span class="source-row" data-line="17"><span class="source-text"></span></span>
+<span class="source-row" data-line="18"><span class="source-text">  <span class="hljs-comment">//寻找addr对应的vam，注意区间左闭右开</span></span></span>
+<span class="source-row" data-line="19"><span class="source-text">  <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="20"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    <span class="hljs-keyword">if</span> (addr &gt;= p-&gt;vam[i].addr &amp;&amp; addr &lt; p-&gt;vam[i].addr + p-&gt;vam[i].length)</span></span>
+<span class="source-row" data-line="22"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="23"><span class="source-text">      vam = &amp;p-&gt;vam[i];</span></span>
+<span class="source-row" data-line="24"><span class="source-text">      <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="25"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="26"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="27"><span class="source-text">  <span class="hljs-keyword">if</span> (!vam)     <span class="hljs-comment">//没有找到出错</span></span></span>
+<span class="source-row" data-line="28"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="29"><span class="source-text">  <span class="hljs-keyword">if</span> (length == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="30"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="31"><span class="source-text">  </span></span>
+<span class="source-row" data-line="32"><span class="source-text">  <span class="hljs-keyword">if</span> (unmap_write(vam, addr, length) &lt; <span class="hljs-number">0</span>)     <span class="hljs-comment">//取消[addr, addr + length)的映射，并写回文件</span></span></span>
+<span class="source-row" data-line="33"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="34"><span class="source-text">  </span></span>
+<span class="source-row" data-line="35"><span class="source-text">  <span class="hljs-comment">//根据取消映射区的情况来修改vam</span></span></span>
+<span class="source-row" data-line="36"><span class="source-text">  <span class="hljs-keyword">if</span> (addr == vam-&gt;addr &amp;&amp; length == vam-&gt;length)</span></span>
+<span class="source-row" data-line="37"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="38"><span class="source-text">    <span class="hljs-comment">//vam 被全部unmap</span></span></span>
+<span class="source-row" data-line="39"><span class="source-text">    fileclose(vam-&gt;file);</span></span>
+<span class="source-row" data-line="40"><span class="source-text">    <span class="hljs-built_in">memset</span>(vam, <span class="hljs-number">0</span>, <span class="hljs-keyword">sizeof</span>(<span class="hljs-keyword">struct</span> vam));</span></span>
+<span class="source-row" data-line="41"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="42"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (addr == vam-&gt;addr)</span></span>
+<span class="source-row" data-line="43"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="44"><span class="source-text">    <span class="hljs-comment">//只取消了头部</span></span></span>
+<span class="source-row" data-line="45"><span class="source-text">    vam-&gt;addr += length;</span></span>
+<span class="source-row" data-line="46"><span class="source-text">    vam-&gt;length -= length;</span></span>
+<span class="source-row" data-line="47"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="48"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (addr + length == vam-&gt;addr + vam-&gt;length)</span></span>
+<span class="source-row" data-line="49"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="50"><span class="source-text">    <span class="hljs-comment">//取消了尾部</span></span></span>
+<span class="source-row" data-line="51"><span class="source-text">    vam-&gt;length -= length;</span></span>
+<span class="source-row" data-line="52"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="53"><span class="source-text">  <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="54"><span class="source-text">    <span class="hljs-comment">//出错</span></span></span>
+<span class="source-row" data-line="55"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="56"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="57"><span class="source-text">  </span></span>
+<span class="source-row" data-line="58"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="59"><span class="source-text">}</span></span>
+</code></pre></figure><h3 id="s-1-2-5"><span class="section-no">1.2.5</span> 完善fork和exit</h3>
+<p>（1）、完善fork</p>
+<p>在fork的时候子进程需要拷贝将父进程的vam拷贝过来，无需拷贝页表vam部分的映射，子进程通过页错误可自己映射。记得增加文件描述符的引用计数。</p>
+<ul>
+<li>修改kernel/proc.c中的fork函数</li>
+</ul>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　27 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">fork</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">......</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-comment">// Copy user memory from parent to child.</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-keyword">if</span>(uvmcopy(p-&gt;pagetable, np-&gt;pagetable, p-&gt;sz) &lt; <span class="hljs-number">0</span>){</span></span>
+<span class="source-row" data-line="7"><span class="source-text">    freeproc(np);</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    release(&amp;np-&gt;lock);</span></span>
+<span class="source-row" data-line="9"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="10"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    </span></span>
+<span class="source-row" data-line="12"><span class="source-text">  <span class="hljs-comment">//lab10 拷贝父进程的vam</span></span></span>
+<span class="source-row" data-line="13"><span class="source-text">  <span class="hljs-comment">//只需要拷贝vam，不需要拷贝页表这部分的映射，等到时候发生页错误自己映射</span></span></span>
+<span class="source-row" data-line="14"><span class="source-text">  <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="15"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="16"><span class="source-text">    <span class="hljs-keyword">if</span> (p-&gt;vam[i].addr)</span></span>
+<span class="source-row" data-line="17"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="18"><span class="source-text">      np-&gt;vam[i] = p-&gt;vam[i];</span></span>
+<span class="source-row" data-line="19"><span class="source-text">      filedup(p-&gt;vam[i].file);		</span></span>
+<span class="source-row" data-line="20"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="21"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="22"><span class="source-text">    </span></span>
+<span class="source-row" data-line="23"><span class="source-text">  np-&gt;sz = p-&gt;sz;</span></span>
+<span class="source-row" data-line="24"><span class="source-text">  np-&gt;parent = p;</span></span>
+<span class="source-row" data-line="25"><span class="source-text">  <span class="hljs-keyword">return</span> pid;</span></span>
+<span class="source-row" data-line="26"><span class="source-text">}</span></span>
+<span class="source-row" data-line="27"><span class="source-text"></span></span>
+</code></pre></figure><p>（2）、完善exit</p>
+<p>进程退出的时候如果没有进行munmap，那么exit需要释放进程的vam资源</p>
+<ul>
+<li>修改kernel/proc.c中的exit</li>
+</ul>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　16 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">exit</span><span class="hljs-params">(<span class="hljs-type">int</span> status)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">......</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-comment">//lab10 解除当前进程所有映射</span></span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    <span class="hljs-keyword">if</span> (p-&gt;vam[i].addr != <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="9"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="10"><span class="source-text">      unmap_write(&amp;p-&gt;vam[i], p-&gt;vam[i].addr, p-&gt;vam[i].length);    <span class="hljs-comment">//取消映射</span></span></span>
+<span class="source-row" data-line="11"><span class="source-text">      fileclose(p-&gt;vam[i].file);    <span class="hljs-comment">//释放文件描述符</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">      <span class="hljs-built_in">memset</span>(&amp;p-&gt;vam[i], <span class="hljs-number">0</span>, <span class="hljs-keyword">sizeof</span>(<span class="hljs-keyword">struct</span> vam));</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="14"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="15"><span class="source-text">......</span></span>
+<span class="source-row" data-line="16"><span class="source-text">}</span></span>
+</code></pre></figure><p>现在可以进行阶段性测试：mmaptest没有进行脏页的测试，所以现在测试也能成功</p>
+<p><img src="lab10%20mmap.assets/image-20260204134904760.png" alt="image-20260204134904760" loading="lazy"></p>
+<h3 id="s-1-2-6"><span class="section-no">1.2.6</span> 完善脏页处理</h3>
+<p>由于写操作是用户程序干的事情，内核难以知道程序在何处执行了写指令。那么如何知道用户修改了哪些页呢？</p>
+<p>通过页错误来实现，我们只需要禁用掉页的写权限，这样在发生页错误的时候读取scause寄存器，如果是因为写入造成的那么就可以判断这个页是脏页。</p>
+<p>对于发生页错误的三种情景：1、无执行权限（r_scause=12），2、无读权限（r_scause=13），3、无写权限（r_scause=15）。</p>
+<p>我们可以分3类情况讨论：</p>
+<p>①、由于读和执行操作触发页错误，原因是页未映射：无论该页是否可写我们都将页的写权限给禁用掉。（sacuse=12|13）</p>
+<p>②、由写操作发生页错误，原因是页未映射：将该页直接标记为脏页即可。</p>
+<p>③、由于写操作发生页错误，原因是虽然页已经映射但是没有写权限：第三种情况是由于第一种情况导致的，（说明说该页权限应该是可读且可写或可执行）我们需要恢复他的写权限，并且将其标记为脏。</p>
+<p>注意：第二种情况和第三种情况可以通过PTE_V标志位来区分。</p>
+<ul>
+<li>
+<p>脏页设置的部分用到了walk函数（其是vm.c的内部函数），故同样集成在vm.c中，向外提供dirty_write函数作为接口</p>
+<p>在kernel/vm.c中添加函数来判断②和③两种情况</p>
+</li>
+</ul>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　24 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab 10 脏页</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">dirty_write</span><span class="hljs-params">(<span class="hljs-type">int</span> port, uint64 va)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span>* <span class="hljs-title">p</span> =</span> myproc();</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-type">pte_t</span>* pte;</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-keyword">if</span> ((pte = walk(p-&gt;pagetable, va, <span class="hljs-number">0</span>)) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="10"><span class="source-text"></span></span>
+<span class="source-row" data-line="11"><span class="source-text">  <span class="hljs-comment">//第二种情况</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">  <span class="hljs-keyword">if</span> ((*pte &amp; PTE_V) == <span class="hljs-number">0</span> &amp;&amp; (port &amp; PROT_WRITE) != <span class="hljs-number">0</span>)     <span class="hljs-comment">//写指令触发页错误，原因是由于未映射</span></span></span>
+<span class="source-row" data-line="13"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="14"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">2</span>;</span></span>
+<span class="source-row" data-line="15"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="16"><span class="source-text"></span></span>
+<span class="source-row" data-line="17"><span class="source-text">  <span class="hljs-comment">//第三种情况 写指令触发页错误，原因是权限不足</span></span></span>
+<span class="source-row" data-line="18"><span class="source-text">  <span class="hljs-keyword">if</span> (port &amp; PROT_WRITE)</span></span>
+<span class="source-row" data-line="19"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="20"><span class="source-text">    *pte |= (PTE_D | PTE_W);    <span class="hljs-comment">//给写权限，标记脏页</span></span></span>
+<span class="source-row" data-line="21"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">3</span>;</span></span>
+<span class="source-row" data-line="22"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="23"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="24"><span class="source-text">}</span></span>
+</code></pre></figure><p>注意：由于第三种情况页已经映射了，所以我们只需要修改pte就可以，而pte涉及walk所以我们直接在dirty_write（vm.c）中完成第三种情况的处理。</p>
+<ul>
+<li>修改kernel/trap.c中的usertrap</li>
+</ul>
+<figure class="code compact" style="--digits:3ch"><figcaption><span>C　114 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">usertrap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  ......</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  } <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>((which_dev = devintr()) != <span class="hljs-number">0</span>){</span></span>
+<span class="source-row" data-line="6"><span class="source-text">    <span class="hljs-comment">// ok</span></span></span>
+<span class="source-row" data-line="7"><span class="source-text">  } </span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>(r_scause() == <span class="hljs-number">12</span> || r_scause() == <span class="hljs-number">13</span> || r_scause() == <span class="hljs-number">15</span>)</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    <span class="hljs-comment">//lab10</span></span></span>
+<span class="source-row" data-line="11"><span class="source-text">    uint64 va = r_stval();      <span class="hljs-comment">//读取发生页错误的虚拟地址</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">    uint64 pa = <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vam</span>* <span class="hljs-title">vam</span> =</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="14"><span class="source-text">    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">inode</span>* <span class="hljs-title">ip</span>;</span></span></span>
+<span class="source-row" data-line="15"><span class="source-text">    <span class="hljs-type">int</span> flags = <span class="hljs-number">0</span>;     <span class="hljs-comment">//映射页权限</span></span></span>
+<span class="source-row" data-line="16"><span class="source-text">    <span class="hljs-type">int</span> i, ret = <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="17"><span class="source-text"></span></span>
+<span class="source-row" data-line="18"><span class="source-text">    <span class="hljs-comment">//找到va对应的vam</span></span></span>
+<span class="source-row" data-line="19"><span class="source-text">    <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; NVAM; i++)</span></span>
+<span class="source-row" data-line="20"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="21"><span class="source-text">      <span class="hljs-keyword">if</span> (va &gt;= p-&gt;vam[i].addr &amp;&amp; va &lt; p-&gt;vam[i].addr + p-&gt;vam[i].length) <span class="hljs-comment">//注意边界左闭右开</span></span></span>
+<span class="source-row" data-line="22"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="23"><span class="source-text">        vam = &amp;p-&gt;vam[i];</span></span>
+<span class="source-row" data-line="24"><span class="source-text">        <span class="hljs-keyword">break</span>;</span></span>
+<span class="source-row" data-line="25"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="26"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="27"><span class="source-text">    <span class="hljs-keyword">if</span> (!vam)     </span></span>
+<span class="source-row" data-line="28"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="29"><span class="source-text">      <span class="hljs-comment">//没找到vam</span></span></span>
+<span class="source-row" data-line="30"><span class="source-text">      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;err vam\n&quot;</span>);</span></span>
+<span class="source-row" data-line="31"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="32"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="33"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="34"><span class="source-text"></span></span>
+<span class="source-row" data-line="35"><span class="source-text">    <span class="hljs-comment">//============处理脏页=========================</span></span></span>
+<span class="source-row" data-line="36"><span class="source-text">    <span class="hljs-keyword">if</span> (r_scause() == <span class="hljs-number">12</span> || r_scause() == <span class="hljs-number">13</span>)   <span class="hljs-comment">//如果是读取和执行指令触发的页错误，原因是页未映射</span></span></span>
+<span class="source-row" data-line="37"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="38"><span class="source-text">      ret = <span class="hljs-number">1</span>;          <span class="hljs-comment">//对应第一种情况</span></span></span>
+<span class="source-row" data-line="39"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="40"><span class="source-text">    <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="41"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="42"><span class="source-text">      ret = dirty_write(vam-&gt;port, va);</span></span>
+<span class="source-row" data-line="43"><span class="source-text">      <span class="hljs-keyword">if</span> (ret == <span class="hljs-number">2</span>)</span></span>
+<span class="source-row" data-line="44"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="45"><span class="source-text">        flags |= PTE_D;</span></span>
+<span class="source-row" data-line="46"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="47"><span class="source-text">      <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (ret == <span class="hljs-number">3</span>)</span></span>
+<span class="source-row" data-line="48"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="49"><span class="source-text">        <span class="hljs-comment">//第三种情况是已经映射了，只需要给写权限并且标记为脏页就行，在dirty_write中处理不需要分配物理页</span></span></span>
+<span class="source-row" data-line="50"><span class="source-text">        <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="51"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="52"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="53"><span class="source-text">    <span class="hljs-comment">//==============================================</span></span></span>
+<span class="source-row" data-line="54"><span class="source-text"></span></span>
+<span class="source-row" data-line="55"><span class="source-text">    <span class="hljs-comment">//分配物理页</span></span></span>
+<span class="source-row" data-line="56"><span class="source-text">    <span class="hljs-keyword">if</span> ((pa = (uint64)kalloc()) != <span class="hljs-number">0</span>) </span></span>
+<span class="source-row" data-line="57"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="58"><span class="source-text">      <span class="hljs-comment">//虚拟地址有效并且物理内存未耗尽  </span></span></span>
+<span class="source-row" data-line="59"><span class="source-text">      va = PGROUNDDOWN(va);     <span class="hljs-comment">//页对齐</span></span></span>
+<span class="source-row" data-line="60"><span class="source-text">      <span class="hljs-built_in">memset</span>((<span class="hljs-type">void</span>*)pa, <span class="hljs-number">0</span>, PGSIZE);</span></span>
+<span class="source-row" data-line="61"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="62"><span class="source-text">    <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="63"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="64"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="65"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="66"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="67"><span class="source-text">    </span></span>
+<span class="source-row" data-line="68"><span class="source-text">    <span class="hljs-comment">//把文件写入vam内存</span></span></span>
+<span class="source-row" data-line="69"><span class="source-text">    ip = vam-&gt;file-&gt;ip;</span></span>
+<span class="source-row" data-line="70"><span class="source-text">    ilock(ip);      <span class="hljs-comment">//操作inode前需要加锁</span></span></span>
+<span class="source-row" data-line="71"><span class="source-text">    </span></span>
+<span class="source-row" data-line="72"><span class="source-text">    <span class="hljs-comment">//一次最多读取一页文件数据到内存</span></span></span>
+<span class="source-row" data-line="73"><span class="source-text">    <span class="hljs-comment">//文件和虚拟内存还有物理内存都是页对齐的</span></span></span>
+<span class="source-row" data-line="74"><span class="source-text">    <span class="hljs-comment">//vam-&gt;offset对应vam-&gt;addr，va - vam-&gt;addr只可能是4096的整数倍</span></span></span>
+<span class="source-row" data-line="75"><span class="source-text">    <span class="hljs-keyword">if</span> (readi(ip, <span class="hljs-number">0</span>, pa, vam-&gt;offset + (va - vam-&gt;addr), PGSIZE) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="76"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="77"><span class="source-text">      kfree((<span class="hljs-type">char</span>*)pa);</span></span>
+<span class="source-row" data-line="78"><span class="source-text">      iunlock(ip);</span></span>
+<span class="source-row" data-line="79"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="80"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="81"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="82"><span class="source-text">    iunlock(ip);</span></span>
+<span class="source-row" data-line="83"><span class="source-text"></span></span>
+<span class="source-row" data-line="84"><span class="source-text">    <span class="hljs-comment">//物理内存映射到虚拟地址</span></span></span>
+<span class="source-row" data-line="85"><span class="source-text">    flags = (PORT2PTE(vam-&gt;port) | PTE_U);    <span class="hljs-comment">//设置映射页权限</span></span></span>
+<span class="source-row" data-line="86"><span class="source-text">     <span class="hljs-comment">//处理脏页</span></span></span>
+<span class="source-row" data-line="87"><span class="source-text">    <span class="hljs-keyword">if</span> (ret == <span class="hljs-number">1</span>)   <span class="hljs-comment">//对应第一种情况，需要取消写标志位</span></span></span>
+<span class="source-row" data-line="88"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="89"><span class="source-text">      flags &amp;= (~PTE_W);</span></span>
+<span class="source-row" data-line="90"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="91"><span class="source-text"></span></span>
+<span class="source-row" data-line="92"><span class="source-text">    <span class="hljs-keyword">if</span> (mappages(p-&gt;pagetable, va, PGSIZE, pa, flags) != <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="93"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="94"><span class="source-text">      kfree((<span class="hljs-type">char</span>*)pa);</span></span>
+<span class="source-row" data-line="95"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="96"><span class="source-text">      <span class="hljs-keyword">goto</span> end;</span></span>
+<span class="source-row" data-line="97"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="98"><span class="source-text">    </span></span>
+<span class="source-row" data-line="99"><span class="source-text">  } <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="100"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;usertrap(): unexpected scause %p pid=%d\n&quot;</span>, r_scause(), p-&gt;pid);</span></span>
+<span class="source-row" data-line="101"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;            sepc=%p stval=%p\n&quot;</span>, r_sepc(), r_stval());</span></span>
+<span class="source-row" data-line="102"><span class="source-text">    p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="103"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="104"><span class="source-text">end:</span></span>
+<span class="source-row" data-line="105"><span class="source-text">  <span class="hljs-keyword">if</span>(p-&gt;killed)</span></span>
+<span class="source-row" data-line="106"><span class="source-text">    <span class="hljs-built_in">exit</span>(<span class="hljs-number">-1</span>);</span></span>
+<span class="source-row" data-line="107"><span class="source-text"></span></span>
+<span class="source-row" data-line="108"><span class="source-text">  <span class="hljs-comment">// give up the CPU if this is a timer interrupt.</span></span></span>
+<span class="source-row" data-line="109"><span class="source-text">  <span class="hljs-keyword">if</span>(which_dev == <span class="hljs-number">2</span>)</span></span>
+<span class="source-row" data-line="110"><span class="source-text">    yield();</span></span>
+<span class="source-row" data-line="111"><span class="source-text"></span></span>
+<span class="source-row" data-line="112"><span class="source-text">  usertrapret();</span></span>
+<span class="source-row" data-line="113"><span class="source-text">}</span></span>
+<span class="source-row" data-line="114"><span class="source-text"></span></span>
+</code></pre></figure><ul>
+<li>同时需要修改vm.c中的 unmap_write函数：只有MAP_SHARED以及是脏页的情况才需要写回文件</li>
+</ul>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　40 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">unmap_write</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> vam* vam, uint64 addr, uint length)</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">{</span></span>
+<span class="source-row" data-line="3"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span>* <span class="hljs-title">p</span> =</span> myproc();</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-type">pte_t</span>* pte;</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  uint64 a, write_size;</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-comment">//遍历页表addr~addr+length的每一页，如果存在映射那么取消映射写回文件</span></span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-keyword">for</span> (a = addr; a &lt; addr + length; a += PGSIZE)</span></span>
+<span class="source-row" data-line="8"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="9"><span class="source-text">    <span class="hljs-keyword">if</span> ((pte = walk(p-&gt;pagetable, a, <span class="hljs-number">0</span>)) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="11"><span class="source-text">      <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="12"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="13"><span class="source-text">      </span></span>
+<span class="source-row" data-line="14"><span class="source-text">    <span class="hljs-keyword">if</span> ((*pte &amp; PTE_V) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="15"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="16"><span class="source-text">      <span class="hljs-comment">//没有映射</span></span></span>
+<span class="source-row" data-line="17"><span class="source-text">      <span class="hljs-keyword">continue</span>;</span></span>
+<span class="source-row" data-line="18"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="19"><span class="source-text">    <span class="hljs-comment">//取消映射写回文件，注意判断最后不足一页的情况</span></span></span>
+<span class="source-row" data-line="20"><span class="source-text">    <span class="hljs-keyword">if</span> (addr + length - a &gt;= PGSIZE)</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="22"><span class="source-text">      write_size = PGSIZE;</span></span>
+<span class="source-row" data-line="23"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="24"><span class="source-text">    <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="25"><span class="source-text">      write_size = addr + length - a;</span></span>
+<span class="source-row" data-line="26"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="27"><span class="source-text"></span></span>
+<span class="source-row" data-line="28"><span class="source-text">    <span class="hljs-keyword">if</span> ((vam-&gt;flags &amp; MAP_SHARED) &amp;&amp; (*pte &amp; PTE_D))    <span class="hljs-comment">//如果vam被标记位MAP_SHARED，并且是脏页需要写回文件</span></span></span>
+<span class="source-row" data-line="29"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="30"><span class="source-text">      <span class="hljs-keyword">if</span> (filewrite(vam-&gt;file, a, write_size) &lt; <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="31"><span class="source-text">      {</span></span>
+<span class="source-row" data-line="32"><span class="source-text">        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;err file_write\n&quot;</span>);      <span class="hljs-comment">//测试</span></span></span>
+<span class="source-row" data-line="33"><span class="source-text">        <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="34"><span class="source-text">      }</span></span>
+<span class="source-row" data-line="35"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="36"><span class="source-text">    uvmunmap(p-&gt;pagetable, a, <span class="hljs-number">1</span>, <span class="hljs-number">1</span>);    <span class="hljs-comment">//取消映射，并释放内存物理页</span></span></span>
+<span class="source-row" data-line="37"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="38"><span class="source-text">  </span></span>
+<span class="source-row" data-line="39"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="40"><span class="source-text">}</span></span>
+</code></pre></figure><h2 id="s4"><span class="section-no">1.3</span> 提交测试</h2>
+<p><img src="lab10%20mmap.assets/image-20260204153557898.png" alt="image-20260204153557898" loading="lazy"></p>
+</div>
+<div class="next"><a href="../../c/xv6-2020/p-lab9%20file%20system.html"><small>← 上一篇</small>lab9 file system</a><a href="../../c/xv6-2020/p-xv6%20book.html"><small>下一篇 →</small>xv6 book</a></div><a class="back" href="index.html">返回 xv6 2020 专栏</a>
+</article>
+<aside class="toc" aria-label="文章导航"><details class="outline" open><summary>本文目录</summary><a href="#s1" data-depth="0" style="--depth:0"><span class="toc-no">1</span> <span>mmap</span></a><a href="#s2" data-depth="1" style="--depth:1"><span class="toc-no">1.1</span> <span>实验说明</span></a><a href="#s3" data-depth="1" style="--depth:1"><span class="toc-no">1.2</span> <span>实验思路</span></a><a href="#s-1-2-1" data-depth="2" style="--depth:2"><span class="toc-no">1.2.1</span> <span>添加mmap和munmap的系统调用</span></a><a href="#s-1-2-2" data-depth="2" style="--depth:2"><span class="toc-no">1.2.2</span> <span>实现sys_mmap</span></a><a href="#s-1-2-3" data-depth="2" style="--depth:2"><span class="toc-no">1.2.3</span> <span>实现lazy allocation</span></a><a href="#s-1-2-4" data-depth="2" style="--depth:2"><span class="toc-no">1.2.4</span> <span>实现sys_unmap</span></a><a href="#s-1-2-5" data-depth="2" style="--depth:2"><span class="toc-no">1.2.5</span> <span>完善fork和exit</span></a><a href="#s-1-2-6" data-depth="2" style="--depth:2"><span class="toc-no">1.2.6</span> <span>完善脏页处理</span></a><a href="#s4" data-depth="1" style="--depth:1"><span class="toc-no">1.3</span> <span>提交测试</span></a></details>
+<details open><summary>xv6 2020 专栏</summary><a class="" href="../../c/xv6-2020/p-lab1%20utilities.html">01　lab1 utilities</a><a class="" href="../../c/xv6-2020/p-lab2%20syscall.html">02　lab2 syscall</a><a class="" href="../../c/xv6-2020/p-lab3%20page%20table.html">03　lab3 page table</a><a class="" href="../../c/xv6-2020/p-lab4%20trap.html">04　lab4 trap</a><a class="" href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html">05　lab5 lazy allocation</a><a class="" href="../../c/xv6-2020/p-lab6%20copy%20on%20write.html">06　lab6 copy on write</a><a class="" href="../../c/xv6-2020/p-lab7%20Multithreading.html">07　lab7 Multithreading</a><a class="" href="../../c/xv6-2020/p-lab8%20lock.html">08　lab8 lock</a><a class="" href="../../c/xv6-2020/p-lab9%20file%20system.html">09　lab9 file system</a><a class="current" href="../../c/xv6-2020/p-lab10%20mmap.html">10　lab10 mmap</a><a class="" href="../../c/xv6-2020/p-xv6%20book.html">11　xv6 book</a><a class="" href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html">12　xv6简历书写</a></details></aside>
+</div></div></main>
+<footer class="wrap"><span>© 知止不殆</span><a href="#top">回到顶部 ↑</a></footer>
+<dialog id="search"><div class="input"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><input type="search" placeholder="输入文章标题、专栏或关键词" aria-label="搜索内容"><button aria-label="关闭搜索"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><div class="results"><a href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html" data-text="xv6简历书写 xv6 2020 xv6 2020 基于risc-v架构的xv6内核扩展与优化"><small>xv6 2020</small><span>xv6简历书写</span></a><a href="../../c/V4L2/p-V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.html" data-text="v4l2 中三大结构体 v4l2 v4l2驱动框架 对照 i.mx6ull 和 rk3576 的采集链路，理解 v4l2_device、video_device 与 v4l2_subdev 的分工。 概述 v4l2_device 结构体成员 相关函数 v4l2_device_register v4l2_device_disconnect v4l2_device_unregister put与release video_device video_device结构体成员 相关函数 videodev_init video_register_device video_unregister_device 注册具体案例 v4l2_subdev 结构体成员 相关函数 v4l2_subdev_init v4l2_device_register_subdev v4l2_device_register_subdev_nodes v4l2_device_unregister_subdev 简单实现一个注册驱动 摄像头驱动 isp驱动 设备树 测试"><small>V4L2驱动框架</small><span>V4L2 中三大结构体</span></a><a href="../../c/xv6-2020/p-lab8%20lock.html" data-text="lab8 lock xv6 2020 xv6 2020 程序 user/kalloctest 用于对 xv6 的内存分配器进行压力测试：三个进程会不断增长和缩小它们的地址空间，从而频繁调用 kalloc和 … locks memory allocator 实验说明 实验思路 实验代码 测试 buffer cache 实验说明 实验思路 实验代码 测试 提交测试"><small>xv6 2020</small><span>lab8 lock</span></a><a href="../../c/xv6-2020/p-lab3%20page%20table.html" data-text="lab3 page table xv6 2020 xv6 2020 实验要求：在第一个进程创建时打印一下进程的页表信息 lab3 page table print a page table a kernel page table per process simplify copyin/copyinstr 测试"><small>xv6 2020</small><span>lab3 page table</span></a><a href="../../c/xv6-2020/p-xv6%20book.html" data-text="xv6 book xv6 2020 xv6 2020 entry.s: 1、xv6启动流程 2、lab2 system call syscall trace 实验前准备 系统调用流程 user.h / user.spl分析 syscall.c / syscall.h分析 实验代码 sysinfo 实验前准备 copyout解析： kernel/kalloc解析 实验代码 提交评分 3、页表 为什么需要页表 分页硬件 内核地址空间 创造一个地址空间 内核页表直接映射部分 内核栈映射的创建 进程地址空间 code:sbrk 关于内核页表和进程页表 5、陷入 risk-v的trap机制 用户空间的陷入 trampoline和trapframe的映射分析 risk-v的ecall/sret指令干了什么 陷入内核和返回用户空间 内核空间的陷入 系统调用闭环 系统调用流程 code: calling system calls 6、页错误 页错误类型 应用场景 7、中断和设备驱动 平台级中断控制器plic uart寄存器 控制台输入 shell进程等待读取终端输入 uart向shell转发用终端数据 控制台初始化（consoleinit） devinty() uartintr()/consoleintr() wakeup唤醒进程 控制台输出 用户程序向控制台输出信息（异步） 用户输入回显（同步） 控制台输入输出总结 设备驱动 现代操作系统 8、锁 竞争现象（race conditions） code：locks 栅栏函数（__sync_synchronize） emsi协议+总线嗅探 死锁和加锁顺序 锁和中断处理 code：usinglock 睡眠锁（sleep lock） 9、进程调度 概念 进程调度分析 跨进程加锁解锁 mycpu()/myproc() sleep()/wakeup() 管道读写 wait，exit，kill 10、文件系统 概述 缓冲层 日志层 日志层设计 源码分析 文件系统调用的一般用法 事件提交 开机检测恢复文件系统 磁盘块分配（bitmap） inode层 磁盘上的dinode 内存里的inode 源码分析 inode崩溃 inode的引用计数和锁定 目录层 路径层 文件描述符层 system call"><small>xv6 2020</small><span>xv6 book</span></a><a href="../../c/xv6-2020/p-lab7%20Multithreading.html" data-text="lab7 multithreading xv6 2020 xv6 2020 先阅读user/uthread.c和user/uthread_switch.s；完善user/uthread.c中的thread_create()和t… 1、multithreading uthread: switching between threads 实验要求 实验思路 实验代码 using threads 实验要求 实验思路 实验代码 barrier 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab7 Multithreading</span></a><a href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html" data-text="lab5 lazy allocation xv6 2020 xv6 2020 实验思路：sbrk()这个系统调用为进程扩展空间，原sbrk()在扩展虚拟空间的同时也会同时分配物理内存，现在要实现惰性分配则只需要为进程分配虚拟地址… lazy allocation eliminate allocation from sbrk() lazy allocation 实验要求 实验思路 实验代码 lazytests and usertests 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab5 lazy allocation</span></a><a href="../../c/xv6-2020/p-lab6%20copy%20on%20write.html" data-text="lab6 copy on write xv6 2020 xv6 2020 实现fork的写时复制，子进程不复制父进程的内存而是将内存映射到父进程的物理页，并将该物理页设置二者都不可写入，若有进程写入该页，则复制该页并赋予进程… 1、lab6 copy on write 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab6 copy on write</span></a><a href="../../c/xv6-2020/p-lab4%20trap.html" data-text="lab4 trap xv6 2020 xv6 2020 call.asm分析： lab4 trap risc-v assembly backtrace 实验准备 实验要求及思路 结果测试 alarm 实验思路及要求 实验代码 测试 提交评分"><small>xv6 2020</small><span>lab4 trap</span></a><a href="../../c/xv6-2020/p-lab2%20syscall.html" data-text="lab2 syscall xv6 2020 xv6 2020 这个任务要求你添加一个tracing 系统调用，来帮你在后续lab中进行debug。 lab2 syscall trace 实验要求 实验思路 结果测试 sysinfo 实验要求 实验思路 结果测试 提交评分"><small>xv6 2020</small><span>lab2 syscall</span></a><a href="../../c/xv6-2020/p-lab10%20mmap.html" data-text="lab10 mmap xv6 2020 xv6 2020 （1）、问题背景：传统的文件读写方式数据需要经历 用户空间 → 内核空间 →磁盘 ；用户空间进入内核需要进行上下文切换，以及对磁盘的读写操作开销都巨大… mmap 实验说明 实验思路 添加mmap和munmap的系统调用 实现sys_mmap 实现lazy allocation 实现sys_unmap 完善fork和exit 完善脏页处理 提交测试"><small>xv6 2020</small><span>lab10 mmap</span></a><a href="../../c/xv6-2020/p-lab9%20file%20system.html" data-text="lab9 file system xv6 2020 xv6 2020 ​	在这个实验中，你将增加 xv6 文件的最大大小。目前，xv6 的文件大小限制为 268 个块，或 268×bsize 字节（在 xv6 中 bsi… file system large files 实验说明 实验思路 结果测试 symbolic links 实验说明 实验思路 提交评分"><small>xv6 2020</small><span>lab9 file system</span></a><a href="../../c/xv6-2020/p-lab1%20utilities.html" data-text="lab1 utilities xv6 2020 xv6 2020  lab1 sleep pingpong primes find xargs"><small>xv6 2020</small><span>lab1 utilities</span></a><p hidden>没有找到相关文章，请换个关键词。</p></div></dialog>
+<dialog id="light"><button aria-label="关闭大图"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><img alt="插图原图"></dialog>
+</body></html>

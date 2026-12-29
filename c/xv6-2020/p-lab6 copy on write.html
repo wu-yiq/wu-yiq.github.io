@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lab6 copy on write · 知止不殆</title>
+<script>try{if(localStorage.getItem('driver-skin')==='dark')document.documentElement.dataset.skin='dark'}catch{}</script>
+<link rel="stylesheet" href="../../ui/style.css"><script defer src="../../ui/app.js"></script>
+</head>
+<body id="top">
+<header class="top"><div class="wrap bar">
+<a class="logo" href="../../index.html">知止不殆</a>
+<nav aria-label="主导航">
+<a class="" href="../../index.html">首页</a>
+<div class="drop"><button class="open-cols active" aria-expanded="false" aria-controls="menu">专栏 <svg class="icon down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="menu" hidden><a href="../../c/V4L2/index.html" class="mini">V4L2驱动框架</a><a href="../../c/xv6-2020/index.html" class="mini" aria-current="page">xv6 2020</a></div></div>
+<a class="" href="../../archive.html">归档</a>
+</nav>
+<div class="tools"><button class="find" aria-label="搜索文章"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><span>搜索文章</span><kbd>/</kbd></button>
+<button class="theme" aria-label="切换深浅主题" title="切换深浅主题"><svg class="icon moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.1 9.1 0 1 0 21 14Z"/></svg><svg class="icon sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button></div>
+</div></header>
+<main>
+<div class="wrap"><div class="crumb"><a href="../../index.html#columns">专栏索引</a><i class="sep">/</i><a href="index.html">xv6 2020</a><i class="sep">/</i>第 6 篇</div>
+<div class="reader"><article>
+<header class="byline"><h1>lab6 copy on write</h1>
+<div><a href="index.html">xv6 2020</a><time datetime="2026-05-28">2026.05.28</time></div></header>
+<div class="prose"><h1 id="s1">1、lab6 copy on write</h1>
+<h2 id="s2"><span class="section-no">1.1</span> 实验要求</h2>
+<p>实现fork的写时复制，子进程不复制父进程的内存而是将内存映射到父进程的物理页，并将该物理页设置二者都不可写入，若有进程写入该页，则复制该页并赋予进程写权限。</p>
+<h2 id="s3"><span class="section-no">1.2</span> 实验思路</h2>
+<p>（1）、对于一个进程，如果它不调用fork创建子进程那么不对其物理页进行操作。</p>
+<p>（2）、对于执行fork的进程，在执行fork的时候我们不为子进程分配新的物理页，而是将其虚拟地址映射到与父进程相同的物理页上。并取消父子进程对该页的写权限。只保留二者对该页的读取权限。若有进程想对该页进行写操作，那么该进程触发trap，在trap里面为该进程开辟一个新的物理页，并将原物理页的内存复制过来，并让进程对该页做虚拟映射，赋予该页写权限。</p>
+<ul>
+<li>之所以要禁用父子进程的写权限是因为如果不禁用父进程的写权限，那如果父进程执行写操作而子进程只执行读操作，子进程因为只读不会开辟新的物理页，所以它会读取到父进程写入的东西导致出错。</li>
+</ul>
+<p>注意：第二部操作只是一个思路框架会引发一系列细节的问题需要处理</p>
+<p>1、我们是通过页错误陷入trap来实现cow，那么某页发生页错误可能不是因为fork的时候你禁用该页的写权限导致的，可能是其他原因导致的；所以我们要对因fork被取消写权限的那一些页做一个标记，才能在trap的时候对这些fork页单独处理。</p>
+<ul>
+<li>具体方法是增加一个pte标志位PTE_COW，在fork的时候为这些页打上标签。</li>
+</ul>
+<p>2、对于如果父子进程只读不写的情况，系统不会出现页错误也就是两个进程会共享一个物理页，但是如果父进程的生命周期比子进程的生命周期长，子进程结束会释放物理页（kfree），这个时候父进程读取物理页会出错因为被子进程释放掉了。</p>
+<ul>
+<li>解决方法就是在kalloc分配每个物理页的时候为每个物理页打上一个计数指针标签用于说明这个物理页被几个进程共享，初始值为1，在fork的时候我们需要将对应的物理页的计数指针加1，表示这个物理页被两个进程共享，同时也要处理kfree，对于计数指针为1的页才进行删除操作，对于指针&gt;=2的页执行kfree只是将其的计数指针减一。</li>
+</ul>
+<p>3、由于我们之前禁用了父子进程的写权限，这会导致我们在trap里面需要应对两种情况</p>
+<p>①、第一种是父子进程目前还在共享一个物理页，该物理页的计数指针=2，例如由于子进程写入操作触发trap，这个时候trap的处理逻辑是实现写时复制COW。**为子进程开辟一个新页，然后进行映射并且给子进程这个新页的写权限，并且将原来的物理页的计数指针减一，取消新页PTE_COW标志，那么在子进程下一次写的时候就不会触发trap。**但是注意由于我们刚刚开始的时候禁用了父子进程的写权限，这个时候trap只是给了子进程写权限还没有给父进程写权限，父进程写入的时候依旧会发生页错误，触发trap，但是这个时候我们trap里面的处理逻辑就不是要实现cow了而是对父进程的错误页给予写权限。也就是②所对应的情况。</p>
+<p>②、某些发生页错误的页只是因为缺失写权限，我们只需要给该页写权限就行了，不需要做cow的操作。</p>
+<ul>
+<li>如何区分发生的是①还是②呢？</li>
+</ul>
+<p>就是用刚刚提到的计数指针，对于fork过的物理页他的计数指针是&gt;=2的这个时候如果这种页发生页错误我们需要执行的是cow的处理逻辑，还有一种情况就是对于②由于执行过cow逻辑了，原来的物理页的计数指针会减一，所以计数指针=1的物理页对应的就是②，我们只需要给这一页写权限，取消PTE_COW标志。</p>
+<p>（3）、还有就是需要修改copyout，由于copyout是在内核空间往用户空间里面写数据，所以对应没有写权限的物理页会触发kerneltrap，我本来不修改cow直接在kerneltrap里面也执行了一套cow逻辑，但是发现他的copyout函数是通过walkaddr将虚拟地址转解析出物理地址，直接往物理地址上写数据实现的，压根就没通过页表来写内存所以不会触发页错误。那么copycout是怎么出错的呢，可能是由于在子进程执行写时复制之前copyout先往父子进程的公共页写数据了，然后子进程触发了cow，导致这一块虚拟地址被映射到新的物理页上去，所以通过虚拟地址读取的时候读取的是新页的数据。</p>
+<ul>
+<li>解决措施就是把之前的cow逻辑封装成一个函数，传入一个虚拟地址，针对于这个虚拟地址所对应的页执行trap逻辑处理，对于无论是情况①还是情况②都会返回这个虚拟地址所映射的物理页首地址（其实出错应该是情况①），然后copy在对这个返回的物理页操作就行了。</li>
+</ul>
+<h2 id="s4"><span class="section-no">1.3</span> 实验代码</h2>
+<p>（1）、在kernel/risk.h中添加PTE_COW标志位</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> PTE_COW (<span class="hljs-number">1L</span> &lt;&lt; <span class="hljs-number">8</span>)   <span class="hljs-comment">//定义一个标志，标志该页为cow页</span></span></span></span>
+</code></pre></figure><p>（2）、修改kernel/kalloc.c</p>
+<p>①、定义一个计数指针结构体,初始化自旋锁</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　12 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//lab6 定义一个引用计数指针用于标记每个页被多少个进程占用</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">ref_cnt</span>{</span> </span></span>
+<span class="source-row" data-line="3"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">spinlock</span> <span class="hljs-title">lock</span>;</span></span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-type">int</span> cnt[PHYSTOP / PGSIZE];  </span></span>
+<span class="source-row" data-line="5"><span class="source-text">}ref;</span></span>
+<span class="source-row" data-line="6"><span class="source-text"></span></span>
+<span class="source-row" data-line="7"><span class="source-text"><span class="hljs-type">void</span> <span class="hljs-title function_">kinit</span><span class="hljs-params">()</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">{</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  initlock(&amp;kmem.lock, <span class="hljs-string">&quot;kmem&quot;</span>);</span></span>
+<span class="source-row" data-line="10"><span class="source-text">  initlock(&amp;ref.lock, <span class="hljs-string">&quot;ref&quot;</span>);   <span class="hljs-comment">//lab6 初始化自旋锁</span></span></span>
+<span class="source-row" data-line="11"><span class="source-text">  freerange(end, (<span class="hljs-type">void</span>*)PHYSTOP);</span></span>
+<span class="source-row" data-line="12"><span class="source-text">}</span></span>
+</code></pre></figure><p>②、修改kalloc()和kfree()，注意操作计数指针的时候要加锁</p>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　52 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> *</span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">kalloc</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">run</span> *<span class="hljs-title">r</span>;</span></span></span>
+<span class="source-row" data-line="5"><span class="source-text"></span></span>
+<span class="source-row" data-line="6"><span class="source-text">  acquire(&amp;kmem.lock);</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  r = kmem.freelist;</span></span>
+<span class="source-row" data-line="8"><span class="source-text">  <span class="hljs-keyword">if</span>(r)</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    acquire(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    ref.cnt[(uint64)r / PGSIZE] = <span class="hljs-number">1</span>;  <span class="hljs-comment">//与这块物理内存相关联的进程只有1个</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">    release(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    kmem.freelist = r-&gt;next;</span></span>
+<span class="source-row" data-line="14"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="15"><span class="source-text">  release(&amp;kmem.lock);</span></span>
+<span class="source-row" data-line="16"><span class="source-text"></span></span>
+<span class="source-row" data-line="17"><span class="source-text">  <span class="hljs-keyword">if</span>(r)</span></span>
+<span class="source-row" data-line="18"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="19"><span class="source-text">    <span class="hljs-built_in">memset</span>((<span class="hljs-type">char</span>*)r, <span class="hljs-number">5</span>, PGSIZE); <span class="hljs-comment">// fill with junk</span></span></span>
+<span class="source-row" data-line="20"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    </span></span>
+<span class="source-row" data-line="22"><span class="source-text">  <span class="hljs-keyword">return</span> (<span class="hljs-type">void</span>*)r;</span></span>
+<span class="source-row" data-line="23"><span class="source-text">}</span></span>
+<span class="source-row" data-line="24"><span class="source-text"></span></span>
+<span class="source-row" data-line="25"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="26"><span class="source-text"><span class="hljs-title function_">kfree</span><span class="hljs-params">(<span class="hljs-type">void</span> *pa)</span></span></span>
+<span class="source-row" data-line="27"><span class="source-text">{</span></span>
+<span class="source-row" data-line="28"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">run</span> *<span class="hljs-title">r</span>;</span></span></span>
+<span class="source-row" data-line="29"><span class="source-text"></span></span>
+<span class="source-row" data-line="30"><span class="source-text">  <span class="hljs-keyword">if</span>(((uint64)pa % PGSIZE) != <span class="hljs-number">0</span> || (<span class="hljs-type">char</span>*)pa &lt; end || (uint64)pa &gt;= PHYSTOP)</span></span>
+<span class="source-row" data-line="31"><span class="source-text">    panic(<span class="hljs-string">&quot;kfree&quot;</span>);</span></span>
+<span class="source-row" data-line="32"><span class="source-text">  <span class="hljs-comment">//lab6</span></span></span>
+<span class="source-row" data-line="33"><span class="source-text">  acquire(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="34"><span class="source-text">  <span class="hljs-keyword">if</span> (--ref.cnt[(uint64)pa / PGSIZE] == <span class="hljs-number">0</span>)  <span class="hljs-comment">//lab5，如果计数索引为0则释放物理内存</span></span></span>
+<span class="source-row" data-line="35"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="36"><span class="source-text">    release(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="37"><span class="source-text">    <span class="hljs-comment">// Fill with junk to catch dangling refs.</span></span></span>
+<span class="source-row" data-line="38"><span class="source-text">    <span class="hljs-built_in">memset</span>(pa, <span class="hljs-number">1</span>, PGSIZE);</span></span>
+<span class="source-row" data-line="39"><span class="source-text"></span></span>
+<span class="source-row" data-line="40"><span class="source-text">    r = (<span class="hljs-keyword">struct</span> run*)pa;</span></span>
+<span class="source-row" data-line="41"><span class="source-text"></span></span>
+<span class="source-row" data-line="42"><span class="source-text">    acquire(&amp;kmem.lock);</span></span>
+<span class="source-row" data-line="43"><span class="source-text">    r-&gt;next = kmem.freelist;</span></span>
+<span class="source-row" data-line="44"><span class="source-text">    kmem.freelist = r;</span></span>
+<span class="source-row" data-line="45"><span class="source-text">    release(&amp;kmem.lock);</span></span>
+<span class="source-row" data-line="46"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="47"><span class="source-text">  <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="48"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="49"><span class="source-text">    release(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="50"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="51"><span class="source-text">  </span></span>
+<span class="source-row" data-line="52"><span class="source-text">}</span></span>
+</code></pre></figure><p>③、修改vm.c中uvmcopy()</p>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　30 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">uvmcopy</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span> old, <span class="hljs-type">pagetable_t</span> new, uint64 sz)</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">{</span></span>
+<span class="source-row" data-line="3"><span class="source-text">  <span class="hljs-type">pte_t</span> *pte;</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  uint64 pa, i;</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  uint flags;</span></span>
+<span class="source-row" data-line="6"><span class="source-text"></span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-keyword">for</span>(i = <span class="hljs-number">0</span>; i &lt; sz; i += PGSIZE){</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    <span class="hljs-keyword">if</span>((pte = walk(old, i, <span class="hljs-number">0</span>)) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="9"><span class="source-text">      panic(<span class="hljs-string">&quot;uvmcopy: pte should exist&quot;</span>);</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    <span class="hljs-keyword">if</span>((*pte &amp; PTE_V) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="11"><span class="source-text">      panic(<span class="hljs-string">&quot;uvmcopy: page not present&quot;</span>);</span></span>
+<span class="source-row" data-line="12"><span class="source-text">    pa = PTE2PA(*pte);</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    flags = PTE_FLAGS(*pte);</span></span>
+<span class="source-row" data-line="14"><span class="source-text">    <span class="hljs-comment">//lab6</span></span></span>
+<span class="source-row" data-line="15"><span class="source-text">    <span class="hljs-keyword">if</span> (flags &amp; PTE_W) { </span></span>
+<span class="source-row" data-line="16"><span class="source-text">      flags &amp;= ~PTE_W;  <span class="hljs-comment">//设置该页不可写</span></span></span>
+<span class="source-row" data-line="17"><span class="source-text">      flags |= PTE_COW; <span class="hljs-comment">//标记该页为cow页</span></span></span>
+<span class="source-row" data-line="18"><span class="source-text">      *pte = (*pte &amp; (~PTE_W)) | (PTE_COW);   <span class="hljs-comment">//禁用父进程的写权限</span></span></span>
+<span class="source-row" data-line="19"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="20"><span class="source-text">    </span></span>
+<span class="source-row" data-line="21"><span class="source-text">    <span class="hljs-keyword">if</span>(mappages(new, i, PGSIZE, (uint64)pa, flags) != <span class="hljs-number">0</span>){   <span class="hljs-comment">//将子进程该页映射到同一个物理地址</span></span></span>
+<span class="source-row" data-line="22"><span class="source-text">      <span class="hljs-keyword">goto</span> err;</span></span>
+<span class="source-row" data-line="23"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="24"><span class="source-text">    <span class="hljs-keyword">if</span> (refcnt_add((<span class="hljs-type">char</span>*)pa) == <span class="hljs-number">-1</span>)    <span class="hljs-comment">//页计数指针++</span></span></span>
+<span class="source-row" data-line="25"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="26"><span class="source-text">      <span class="hljs-keyword">goto</span> err;</span></span>
+<span class="source-row" data-line="27"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="28"><span class="source-text">      </span></span>
+<span class="source-row" data-line="29"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="30"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+</code></pre></figure><p>④、在kernel/kalloc.c中添加功能函数：cowpage，ge_refcnt，refcnt_add，cowalloc</p>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　77 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//判断是否为cow页</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">cowpage</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span> pagetable, uint64 va)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-keyword">if</span> (va &gt; MAXVA)</span></span>
+<span class="source-row" data-line="5"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-type">pte_t</span>* pte = walk(pagetable, va, <span class="hljs-number">0</span>);</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-keyword">if</span> (pte == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="9"><span class="source-text">  <span class="hljs-keyword">if</span> ((*pte &amp; PTE_V) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="10"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="11"><span class="source-text">  <span class="hljs-keyword">return</span> ((*pte &amp; PTE_COW) ? <span class="hljs-number">0</span> : <span class="hljs-number">-1</span>);</span></span>
+<span class="source-row" data-line="12"><span class="source-text">}</span></span>
+<span class="source-row" data-line="13"><span class="source-text"><span class="hljs-comment">//获取当前页计数指针值</span></span></span>
+<span class="source-row" data-line="14"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">get_refcnt</span><span class="hljs-params">(<span class="hljs-type">void</span>* pa)</span></span></span>
+<span class="source-row" data-line="15"><span class="source-text">{</span></span>
+<span class="source-row" data-line="16"><span class="source-text">  <span class="hljs-keyword">return</span> ref.cnt[(uint64)pa / PGSIZE];</span></span>
+<span class="source-row" data-line="17"><span class="source-text">}</span></span>
+<span class="source-row" data-line="18"><span class="source-text"><span class="hljs-comment">//当前页计数指针++</span></span></span>
+<span class="source-row" data-line="19"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">refcnt_add</span><span class="hljs-params">(<span class="hljs-type">void</span>* pa)</span></span></span>
+<span class="source-row" data-line="20"><span class="source-text">{</span></span>
+<span class="source-row" data-line="21"><span class="source-text">  <span class="hljs-keyword">if</span>(((uint64)pa % PGSIZE) != <span class="hljs-number">0</span> || (<span class="hljs-type">char</span>*)pa &lt; end || (uint64)pa &gt;= PHYSTOP)</span></span>
+<span class="source-row" data-line="22"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="23"><span class="source-text">  acquire(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="24"><span class="source-text">  ++ref.cnt[(uint64)pa /PGSIZE];</span></span>
+<span class="source-row" data-line="25"><span class="source-text">  release(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="26"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="27"><span class="source-text">}</span></span>
+<span class="source-row" data-line="28"><span class="source-text"><span class="hljs-comment">/*</span></span></span>
+<span class="source-row" data-line="29"><span class="source-text"><span class="hljs-comment">  cow页处理函数</span></span></span>
+<span class="source-row" data-line="30"><span class="source-text"><span class="hljs-comment">  1、页计数指针为1</span></span></span>
+<span class="source-row" data-line="31"><span class="source-text"><span class="hljs-comment">  这是由于假设父进程fork了一个子进程，这个页就会变成ref=2的cow页，那么子进程想往里面写数据</span></span></span>
+<span class="source-row" data-line="32"><span class="source-text"><span class="hljs-comment">  这个时候会触发写时复制，cowalloc会匹配计数指针为2的情况为子进程单独开辟一块ref=1的页，然后</span></span></span>
+<span class="source-row" data-line="33"><span class="source-text"><span class="hljs-comment">  原来cow页的ref就会减1，所以就出现了ref = 1的cow页；对于这类页我们只需要给他权限就行了</span></span></span>
+<span class="source-row" data-line="34"><span class="source-text"><span class="hljs-comment">  2、对于页计数指针&gt;=2的页</span></span></span>
+<span class="source-row" data-line="35"><span class="source-text"><span class="hljs-comment">  说明这个页触发中断需要对其进行写时复制，所以我们需要为trap的进程开辟一个新页来存储写入的数据</span></span></span>
+<span class="source-row" data-line="36"><span class="source-text"><span class="hljs-comment">  并将trap的进程的虚拟地址写入这个页</span></span></span>
+<span class="source-row" data-line="37"><span class="source-text"><span class="hljs-comment">  3、函数返回值</span></span></span>
+<span class="source-row" data-line="38"><span class="source-text"><span class="hljs-comment">  出错：返回0</span></span></span>
+<span class="source-row" data-line="39"><span class="source-text"><span class="hljs-comment">  成功：返回传入虚拟地址映射的物理页地址</span></span></span>
+<span class="source-row" data-line="40"><span class="source-text"><span class="hljs-comment">*/</span></span></span>
+<span class="source-row" data-line="41"><span class="source-text"><span class="hljs-type">void</span>* <span class="hljs-title function_">cowalloc</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span> pagetable, uint64 va)</span></span></span>
+<span class="source-row" data-line="42"><span class="source-text">{</span></span>
+<span class="source-row" data-line="43"><span class="source-text">  <span class="hljs-keyword">if</span> (va % PGSIZE != <span class="hljs-number">0</span>)   <span class="hljs-comment">//va是否页对齐</span></span></span>
+<span class="source-row" data-line="44"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="45"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="46"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="47"><span class="source-text">  uint64 pa = walkaddr(pagetable, va);    <span class="hljs-comment">//得到物理页</span></span></span>
+<span class="source-row" data-line="48"><span class="source-text">  <span class="hljs-keyword">if</span> (pa == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="49"><span class="source-text">    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="50"><span class="source-text">  <span class="hljs-comment">//计数指针为1的cow页，则对此页单独给与写权限</span></span></span>
+<span class="source-row" data-line="51"><span class="source-text">  <span class="hljs-type">pte_t</span>* pte = walk(pagetable, va, <span class="hljs-number">0</span>);</span></span>
+<span class="source-row" data-line="52"><span class="source-text">  <span class="hljs-keyword">if</span> (get_refcnt((<span class="hljs-type">void</span>*)pa) == <span class="hljs-number">1</span>)</span></span>
+<span class="source-row" data-line="53"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="54"><span class="source-text">    *pte |= PTE_W;</span></span>
+<span class="source-row" data-line="55"><span class="source-text">    *pte &amp;= ~PTE_COW;</span></span>
+<span class="source-row" data-line="56"><span class="source-text">    <span class="hljs-keyword">return</span> (<span class="hljs-type">char</span>*)pa;</span></span>
+<span class="source-row" data-line="57"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="58"><span class="source-text">  <span class="hljs-keyword">else</span></span></span>
+<span class="source-row" data-line="59"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="60"><span class="source-text">    <span class="hljs-comment">//如果计数指针&gt;=2那么就要进行写时复制了</span></span></span>
+<span class="source-row" data-line="61"><span class="source-text">    <span class="hljs-type">char</span> *mem = kalloc();</span></span>
+<span class="source-row" data-line="62"><span class="source-text">    <span class="hljs-keyword">if</span> (mem == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="63"><span class="source-text">      <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="64"><span class="source-text">    memmove(mem, (<span class="hljs-type">char</span>*)pa, PGSIZE);    <span class="hljs-comment">//开辟一个新的物理页，并把原来物理页的内容复制过去</span></span></span>
+<span class="source-row" data-line="65"><span class="source-text">    <span class="hljs-comment">//将当前进程的虚拟地址映射到这个物理页上去</span></span></span>
+<span class="source-row" data-line="66"><span class="source-text">    *pte &amp;= ~PTE_V;     <span class="hljs-comment">//避免报错重复映射</span></span></span>
+<span class="source-row" data-line="67"><span class="source-text">    <span class="hljs-keyword">if</span> (mappages(pagetable, va, PGSIZE, (uint64)mem, (PTE_FLAGS(*pte) | PTE_W) &amp; ~PTE_COW) != <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="68"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="69"><span class="source-text">      kfree(mem);</span></span>
+<span class="source-row" data-line="70"><span class="source-text">      *pte |= PTE_V;</span></span>
+<span class="source-row" data-line="71"><span class="source-text">      <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="72"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="73"><span class="source-text">    kfree((<span class="hljs-type">char</span>*)PGROUNDDOWN(pa));    <span class="hljs-comment">//将原来物理页的计数指针--</span></span></span>
+<span class="source-row" data-line="74"><span class="source-text">    <span class="hljs-keyword">return</span> mem;</span></span>
+<span class="source-row" data-line="75"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="76"><span class="source-text">  </span></span>
+<span class="source-row" data-line="77"><span class="source-text">}</span></span>
+</code></pre></figure><p>⑤、在kernel/defs.h中申明</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　4 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span>             <span class="hljs-title function_">cowpage</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span>, uint64)</span>;</span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span>             <span class="hljs-title function_">get_refcnt</span><span class="hljs-params">(<span class="hljs-type">void</span>*)</span>;</span></span>
+<span class="source-row" data-line="3"><span class="source-text"><span class="hljs-type">int</span>             <span class="hljs-title function_">refcnt_add</span><span class="hljs-params">(<span class="hljs-type">void</span>*)</span>;</span></span>
+<span class="source-row" data-line="4"><span class="source-text"><span class="hljs-type">void</span>*           <span class="hljs-title function_">cowalloc</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span>, uint64)</span>;</span></span>
+</code></pre></figure><p>⑥、修改trap.c中usertrap()</p>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　36 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">usertrap</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text"> ......</span></span>
+<span class="source-row" data-line="5"><span class="source-text">    syscall();</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  } </span></span>
+<span class="source-row" data-line="7"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>(r_scause() == <span class="hljs-number">15</span> || r_scause() == <span class="hljs-number">13</span>)   <span class="hljs-comment">//lab6</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="9"><span class="source-text">    <span class="hljs-comment">//页错误</span></span></span>
+<span class="source-row" data-line="10"><span class="source-text">    uint64 fault_va = r_stval();</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    fault_va = PGROUNDDOWN(fault_va);   <span class="hljs-comment">//页对齐</span></span></span>
+<span class="source-row" data-line="12"><span class="source-text">    <span class="hljs-keyword">if</span> (fault_va &gt;= p-&gt;sz || cowpage(p-&gt;pagetable, fault_va) != <span class="hljs-number">0</span> ||  cowalloc(p-&gt;pagetable, fault_va) 			== <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="14"><span class="source-text">      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;usertrap(): unexpected scause %p pid=%d\n&quot;</span>, r_scause(), p-&gt;pid);</span></span>
+<span class="source-row" data-line="15"><span class="source-text">      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;            sepc=%p stval=%p\n&quot;</span>, r_sepc(), r_stval());</span></span>
+<span class="source-row" data-line="16"><span class="source-text">      p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="17"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="18"><span class="source-text">    </span></span>
+<span class="source-row" data-line="19"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="20"><span class="source-text">  <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>((which_dev = devintr()) != <span class="hljs-number">0</span>){</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    <span class="hljs-comment">// ok</span></span></span>
+<span class="source-row" data-line="22"><span class="source-text">  } <span class="hljs-keyword">else</span> {</span></span>
+<span class="source-row" data-line="23"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;usertrap(): unexpected scause %p pid=%d\n&quot;</span>, r_scause(), p-&gt;pid);</span></span>
+<span class="source-row" data-line="24"><span class="source-text">    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;            sepc=%p stval=%p\n&quot;</span>, r_sepc(), r_stval());</span></span>
+<span class="source-row" data-line="25"><span class="source-text">    p-&gt;killed = <span class="hljs-number">1</span>;</span></span>
+<span class="source-row" data-line="26"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="27"><span class="source-text"></span></span>
+<span class="source-row" data-line="28"><span class="source-text">  <span class="hljs-keyword">if</span>(p-&gt;killed)</span></span>
+<span class="source-row" data-line="29"><span class="source-text">    <span class="hljs-built_in">exit</span>(<span class="hljs-number">-1</span>);</span></span>
+<span class="source-row" data-line="30"><span class="source-text"></span></span>
+<span class="source-row" data-line="31"><span class="source-text">  <span class="hljs-comment">// give up the CPU if this is a timer interrupt.</span></span></span>
+<span class="source-row" data-line="32"><span class="source-text">  <span class="hljs-keyword">if</span>(which_dev == <span class="hljs-number">2</span>)</span></span>
+<span class="source-row" data-line="33"><span class="source-text">    yield();</span></span>
+<span class="source-row" data-line="34"><span class="source-text"></span></span>
+<span class="source-row" data-line="35"><span class="source-text">  usertrapret();</span></span>
+<span class="source-row" data-line="36"><span class="source-text">}</span></span>
+</code></pre></figure><p>⑦、修改kalloc.c中的freerange()</p>
+<figure class="code " style="--digits:2ch"><figcaption><span>C　14 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">freerange</span><span class="hljs-params">(<span class="hljs-type">void</span> *pa_start, <span class="hljs-type">void</span> *pa_end)</span></span></span>
+<span class="source-row" data-line="3"><span class="source-text">{</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-type">char</span> *p;</span></span>
+<span class="source-row" data-line="5"><span class="source-text">  p = (<span class="hljs-type">char</span>*)PGROUNDUP((uint64)pa_start);</span></span>
+<span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-keyword">for</span>(; p + PGSIZE &lt;= (<span class="hljs-type">char</span>*)pa_end; p += PGSIZE)</span></span>
+<span class="source-row" data-line="7"><span class="source-text">  {</span></span>
+<span class="source-row" data-line="8"><span class="source-text">    acquire(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="9"><span class="source-text">    ref.cnt[(uint64)p / PGSIZE] = <span class="hljs-number">1</span>;    <span class="hljs-comment">//lab6 需要将计数指针置为1不然kfree删除不掉。</span></span></span>
+<span class="source-row" data-line="10"><span class="source-text">    release(&amp;ref.lock);</span></span>
+<span class="source-row" data-line="11"><span class="source-text">    kfree(p);</span></span>
+<span class="source-row" data-line="12"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    </span></span>
+<span class="source-row" data-line="14"><span class="source-text">}</span></span>
+</code></pre></figure><p>⑧、修改kernel/vm.c中copyout()</p>
+<figure class="code compact" style="--digits:2ch"><figcaption><span>C　25 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">copyout</span><span class="hljs-params">(<span class="hljs-type">pagetable_t</span> pagetable, uint64 dstva, <span class="hljs-type">char</span> *src, uint64 len)</span></span></span>
+<span class="source-row" data-line="2"><span class="source-text">{</span></span>
+<span class="source-row" data-line="3"><span class="source-text">  uint64 n, va0, pa0;</span></span>
+<span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-keyword">while</span>(len &gt; <span class="hljs-number">0</span>){</span></span>
+<span class="source-row" data-line="5"><span class="source-text">    va0 = PGROUNDDOWN(dstva);</span></span>
+<span class="source-row" data-line="6"><span class="source-text">    pa0 = walkaddr(pagetable, va0);     </span></span>
+<span class="source-row" data-line="7"><span class="source-text">    <span class="hljs-comment">//lab6</span></span></span>
+<span class="source-row" data-line="8"><span class="source-text">    <span class="hljs-keyword">if</span> (cowpage(pagetable, va0) == <span class="hljs-number">0</span>)     <span class="hljs-comment">//如果是cow页</span></span></span>
+<span class="source-row" data-line="9"><span class="source-text">    {</span></span>
+<span class="source-row" data-line="10"><span class="source-text">      <span class="hljs-keyword">if</span> ((pa0 = (uint64)cowalloc(pagetable, va0)) == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="11"><span class="source-text">        <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="12"><span class="source-text">    }</span></span>
+<span class="source-row" data-line="13"><span class="source-text">    <span class="hljs-keyword">if</span>(pa0 == <span class="hljs-number">0</span>)</span></span>
+<span class="source-row" data-line="14"><span class="source-text">      <span class="hljs-keyword">return</span> <span class="hljs-number">-1</span>;</span></span>
+<span class="source-row" data-line="15"><span class="source-text">    n = PGSIZE - (dstva - va0);</span></span>
+<span class="source-row" data-line="16"><span class="source-text">    <span class="hljs-keyword">if</span>(n &gt; len)</span></span>
+<span class="source-row" data-line="17"><span class="source-text">      n = len;</span></span>
+<span class="source-row" data-line="18"><span class="source-text">    memmove((<span class="hljs-type">void</span> *)(pa0 + (dstva - va0)), src, n);</span></span>
+<span class="source-row" data-line="19"><span class="source-text"></span></span>
+<span class="source-row" data-line="20"><span class="source-text">    len -= n;</span></span>
+<span class="source-row" data-line="21"><span class="source-text">    src += n;</span></span>
+<span class="source-row" data-line="22"><span class="source-text">    dstva = va0 + PGSIZE;</span></span>
+<span class="source-row" data-line="23"><span class="source-text">  }</span></span>
+<span class="source-row" data-line="24"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
+<span class="source-row" data-line="25"><span class="source-text">}</span></span>
+</code></pre></figure><h2 id="s5"><span class="section-no">1.4</span> 提交测试</h2>
+<p><img src="lab6%20copy%20on%20write.assets/image-20260110150905930.png" alt="image-20260110150905930" loading="lazy"></p>
+</div>
+<div class="next"><a href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html"><small>← 上一篇</small>lab5 lazy allocation</a><a href="../../c/xv6-2020/p-lab7%20Multithreading.html"><small>下一篇 →</small>lab7 Multithreading</a></div><a class="back" href="index.html">返回 xv6 2020 专栏</a>
+</article>
+<aside class="toc" aria-label="文章导航"><details class="outline" open><summary>本文目录</summary><a href="#s1" data-depth="0" style="--depth:0"><span>1、lab6 copy on write</span></a><a href="#s2" data-depth="1" style="--depth:1"><span class="toc-no">1.1</span> <span>实验要求</span></a><a href="#s3" data-depth="1" style="--depth:1"><span class="toc-no">1.2</span> <span>实验思路</span></a><a href="#s4" data-depth="1" style="--depth:1"><span class="toc-no">1.3</span> <span>实验代码</span></a><a href="#s5" data-depth="1" style="--depth:1"><span class="toc-no">1.4</span> <span>提交测试</span></a></details>
+<details open><summary>xv6 2020 专栏</summary><a class="" href="../../c/xv6-2020/p-lab1%20utilities.html">01　lab1 utilities</a><a class="" href="../../c/xv6-2020/p-lab2%20syscall.html">02　lab2 syscall</a><a class="" href="../../c/xv6-2020/p-lab3%20page%20table.html">03　lab3 page table</a><a class="" href="../../c/xv6-2020/p-lab4%20trap.html">04　lab4 trap</a><a class="" href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html">05　lab5 lazy allocation</a><a class="current" href="../../c/xv6-2020/p-lab6%20copy%20on%20write.html">06　lab6 copy on write</a><a class="" href="../../c/xv6-2020/p-lab7%20Multithreading.html">07　lab7 Multithreading</a><a class="" href="../../c/xv6-2020/p-lab8%20lock.html">08　lab8 lock</a><a class="" href="../../c/xv6-2020/p-lab9%20file%20system.html">09　lab9 file system</a><a class="" href="../../c/xv6-2020/p-lab10%20mmap.html">10　lab10 mmap</a><a class="" href="../../c/xv6-2020/p-xv6%20book.html">11　xv6 book</a><a class="" href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html">12　xv6简历书写</a></details></aside>
+</div></div></main>
+<footer class="wrap"><span>© 知止不殆</span><a href="#top">回到顶部 ↑</a></footer>
+<dialog id="search"><div class="input"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><input type="search" placeholder="输入文章标题、专栏或关键词" aria-label="搜索内容"><button aria-label="关闭搜索"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><div class="results"><a href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html" data-text="xv6简历书写 xv6 2020 xv6 2020 基于risc-v架构的xv6内核扩展与优化"><small>xv6 2020</small><span>xv6简历书写</span></a><a href="../../c/V4L2/p-V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.html" data-text="v4l2 中三大结构体 v4l2 v4l2驱动框架 对照 i.mx6ull 和 rk3576 的采集链路，理解 v4l2_device、video_device 与 v4l2_subdev 的分工。 概述 v4l2_device 结构体成员 相关函数 v4l2_device_register v4l2_device_disconnect v4l2_device_unregister put与release video_device video_device结构体成员 相关函数 videodev_init video_register_device video_unregister_device 注册具体案例 v4l2_subdev 结构体成员 相关函数 v4l2_subdev_init v4l2_device_register_subdev v4l2_device_register_subdev_nodes v4l2_device_unregister_subdev 简单实现一个注册驱动 摄像头驱动 isp驱动 设备树 测试"><small>V4L2驱动框架</small><span>V4L2 中三大结构体</span></a><a href="../../c/xv6-2020/p-lab8%20lock.html" data-text="lab8 lock xv6 2020 xv6 2020 程序 user/kalloctest 用于对 xv6 的内存分配器进行压力测试：三个进程会不断增长和缩小它们的地址空间，从而频繁调用 kalloc和 … locks memory allocator 实验说明 实验思路 实验代码 测试 buffer cache 实验说明 实验思路 实验代码 测试 提交测试"><small>xv6 2020</small><span>lab8 lock</span></a><a href="../../c/xv6-2020/p-lab3%20page%20table.html" data-text="lab3 page table xv6 2020 xv6 2020 实验要求：在第一个进程创建时打印一下进程的页表信息 lab3 page table print a page table a kernel page table per process simplify copyin/copyinstr 测试"><small>xv6 2020</small><span>lab3 page table</span></a><a href="../../c/xv6-2020/p-xv6%20book.html" data-text="xv6 book xv6 2020 xv6 2020 entry.s: 1、xv6启动流程 2、lab2 system call syscall trace 实验前准备 系统调用流程 user.h / user.spl分析 syscall.c / syscall.h分析 实验代码 sysinfo 实验前准备 copyout解析： kernel/kalloc解析 实验代码 提交评分 3、页表 为什么需要页表 分页硬件 内核地址空间 创造一个地址空间 内核页表直接映射部分 内核栈映射的创建 进程地址空间 code:sbrk 关于内核页表和进程页表 5、陷入 risk-v的trap机制 用户空间的陷入 trampoline和trapframe的映射分析 risk-v的ecall/sret指令干了什么 陷入内核和返回用户空间 内核空间的陷入 系统调用闭环 系统调用流程 code: calling system calls 6、页错误 页错误类型 应用场景 7、中断和设备驱动 平台级中断控制器plic uart寄存器 控制台输入 shell进程等待读取终端输入 uart向shell转发用终端数据 控制台初始化（consoleinit） devinty() uartintr()/consoleintr() wakeup唤醒进程 控制台输出 用户程序向控制台输出信息（异步） 用户输入回显（同步） 控制台输入输出总结 设备驱动 现代操作系统 8、锁 竞争现象（race conditions） code：locks 栅栏函数（__sync_synchronize） emsi协议+总线嗅探 死锁和加锁顺序 锁和中断处理 code：usinglock 睡眠锁（sleep lock） 9、进程调度 概念 进程调度分析 跨进程加锁解锁 mycpu()/myproc() sleep()/wakeup() 管道读写 wait，exit，kill 10、文件系统 概述 缓冲层 日志层 日志层设计 源码分析 文件系统调用的一般用法 事件提交 开机检测恢复文件系统 磁盘块分配（bitmap） inode层 磁盘上的dinode 内存里的inode 源码分析 inode崩溃 inode的引用计数和锁定 目录层 路径层 文件描述符层 system call"><small>xv6 2020</small><span>xv6 book</span></a><a href="../../c/xv6-2020/p-lab7%20Multithreading.html" data-text="lab7 multithreading xv6 2020 xv6 2020 先阅读user/uthread.c和user/uthread_switch.s；完善user/uthread.c中的thread_create()和t… 1、multithreading uthread: switching between threads 实验要求 实验思路 实验代码 using threads 实验要求 实验思路 实验代码 barrier 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab7 Multithreading</span></a><a href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html" data-text="lab5 lazy allocation xv6 2020 xv6 2020 实验思路：sbrk()这个系统调用为进程扩展空间，原sbrk()在扩展虚拟空间的同时也会同时分配物理内存，现在要实现惰性分配则只需要为进程分配虚拟地址… lazy allocation eliminate allocation from sbrk() lazy allocation 实验要求 实验思路 实验代码 lazytests and usertests 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab5 lazy allocation</span></a><a href="../../c/xv6-2020/p-lab6%20copy%20on%20write.html" data-text="lab6 copy on write xv6 2020 xv6 2020 实现fork的写时复制，子进程不复制父进程的内存而是将内存映射到父进程的物理页，并将该物理页设置二者都不可写入，若有进程写入该页，则复制该页并赋予进程… 1、lab6 copy on write 实验要求 实验思路 实验代码 提交测试"><small>xv6 2020</small><span>lab6 copy on write</span></a><a href="../../c/xv6-2020/p-lab4%20trap.html" data-text="lab4 trap xv6 2020 xv6 2020 call.asm分析： lab4 trap risc-v assembly backtrace 实验准备 实验要求及思路 结果测试 alarm 实验思路及要求 实验代码 测试 提交评分"><small>xv6 2020</small><span>lab4 trap</span></a><a href="../../c/xv6-2020/p-lab2%20syscall.html" data-text="lab2 syscall xv6 2020 xv6 2020 这个任务要求你添加一个tracing 系统调用，来帮你在后续lab中进行debug。 lab2 syscall trace 实验要求 实验思路 结果测试 sysinfo 实验要求 实验思路 结果测试 提交评分"><small>xv6 2020</small><span>lab2 syscall</span></a><a href="../../c/xv6-2020/p-lab10%20mmap.html" data-text="lab10 mmap xv6 2020 xv6 2020 （1）、问题背景：传统的文件读写方式数据需要经历 用户空间 → 内核空间 →磁盘 ；用户空间进入内核需要进行上下文切换，以及对磁盘的读写操作开销都巨大… mmap 实验说明 实验思路 添加mmap和munmap的系统调用 实现sys_mmap 实现lazy allocation 实现sys_unmap 完善fork和exit 完善脏页处理 提交测试"><small>xv6 2020</small><span>lab10 mmap</span></a><a href="../../c/xv6-2020/p-lab9%20file%20system.html" data-text="lab9 file system xv6 2020 xv6 2020 ​	在这个实验中，你将增加 xv6 文件的最大大小。目前，xv6 的文件大小限制为 268 个块，或 268×bsize 字节（在 xv6 中 bsi… file system large files 实验说明 实验思路 结果测试 symbolic links 实验说明 实验思路 提交评分"><small>xv6 2020</small><span>lab9 file system</span></a><a href="../../c/xv6-2020/p-lab1%20utilities.html" data-text="lab1 utilities xv6 2020 xv6 2020  lab1 sleep pingpong primes find xargs"><small>xv6 2020</small><span>lab1 utilities</span></a><p hidden>没有找到相关文章，请换个关键词。</p></div></dialog>
+<dialog id="light"><button aria-label="关闭大图"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><img alt="插图原图"></dialog>
+</body></html>
