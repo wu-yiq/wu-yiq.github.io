@@ -9,11 +9,9 @@ if errorlevel 1 (
 )
 node.exe build.cjs
 if errorlevel 1 goto :fail
-node.exe build.cjs --no-examples
-if errorlevel 1 goto :fail
 echo.
-echo Preview: site\index.html
-echo GitHub Pages: publish\index.html
+echo Preview: %CD%\index.html
+if /i not "%~1"=="--quiet" start "" "%CD%\index.html"
 popd
 if /i not "%~1"=="--quiet" pause
 exit /b 0
