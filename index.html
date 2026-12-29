@@ -1,0 +1,27 @@
+---
+layout: default
+---
+<section class="cover">
+  <div class="intro">
+    <h1>{{ site.title | escape }}</h1>
+    <p>{{ site.description | escape }}</p>
+  </div>
+</section>
+<section class="list">
+  <h2>全部文章 <small>{{ site.posts | size }} 篇</small></h2>
+  {% for post in site.posts %}
+  <a class="item" href="{{ post.url | relative_url }}">
+    <div class="meta">
+      <time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%Y.%m.%d" }}</time>
+      {% if post.topic %}<span>{{ post.topic | escape }}</span>{% endif %}
+    </div>
+    <div>
+      <h3>{{ post.title | escape }}</h3>
+      <p>{{ post.summary | default: post.excerpt | strip_html | strip | truncate: 76 | escape }}</p>
+    </div>
+    <span class="arrow" aria-hidden="true">↗</span>
+  </a>
+  {% else %}
+  <p>还没有文章。</p>
+  {% endfor %}
+</section>
