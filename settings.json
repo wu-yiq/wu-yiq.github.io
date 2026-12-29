@@ -1,9 +1,9 @@
 {
-  "siteName": "知止于不殆",
+  "siteName": "知止不殆",
   "author": "知止不殆",
   "columns": {
     "V4L2": {
-      "title": "v4l2驱动框架",
+      "title": "V4L2驱动框架",
       "slug": "V4L2"
     },
     "xv6 2020": {
