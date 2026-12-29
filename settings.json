@@ -1,0 +1,14 @@
+{
+  "siteName": "驱动手记",
+  "heading": "Linux 驱动学习日志",
+  "intro": "记录从摄像头采集到屏幕显示的每一步，分享内核源码阅读与驱动调试笔记。",
+  "columns": {
+    "V4L2": {"icon": "camera", "color": "blue", "label": "视频采集", "intro": "从设备注册到帧缓冲区，沿着一帧图像的路径理解视频采集。"},
+    "DRM": {"icon": "display", "color": "purple", "label": "图形显示", "intro": "从帧缓冲区到物理显示器，理解 Linux 的显示管线与原子提交。"},
+    "I2C": {"icon": "chip", "color": "teal", "label": "总线通信", "intro": "读懂总线时序，在 Linux 中找到控制器和它连接的设备。"},
+    "设备树": {"icon": "tree", "color": "orange", "label": "硬件描述", "intro": "从节点和属性出发，了解内核如何识别硬件、解析资源。"}
+  },
+  "articles": {
+    "V4L2/V4L2 中三大结构体.md": {"order":1,"date":"2026-12-29","summary":"对照 i.MX6ULL 和 RK3576 的采集链路，理解 v4l2_device、video_device 与 v4l2_subdev 的分工。"}
+  }
+}

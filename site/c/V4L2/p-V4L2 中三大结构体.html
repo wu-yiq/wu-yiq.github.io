@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V4L2 中三大结构体 · 驱动手记</title>
+<script>try{if(localStorage.getItem('driver-skin')==='dark')document.documentElement.dataset.skin='dark'}catch{}</script>
+<link rel="stylesheet" href="../../ui/style.css"><script defer src="../../ui/app.js"></script>
+</head>
+<body id="top">
+<header class="top"><div class="wrap bar">
+<a class="logo" href="../../index.html"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#2654e6"/><path d="M6 12l11-6 11 6-11 6z" fill="white"/><path d="m6 17 11 6 11-6M6 22l11 6 11-6" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" fill="none"/></svg>驱动手记</a>
+<nav aria-label="主导航">
+<a class="" href="../../index.html">首页</a>
+<div class="drop"><button class="open-cols active" aria-expanded="false" aria-controls="menu">专栏 <svg class="icon down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="menu" hidden><div class="menu-head">全部专栏<span>4</span></div>
+<div class="options"><a href="../../c/V4L2/index.html" class="mini chosen"><span class="badge blue"><svg class="icon camera" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="3"/><circle cx="12" cy="12.5" r="4.2"/><path d="M6 5l1.5-2h6L15 5m3 4h.1"/></svg></span><span>V4L2</span><small>3</small></a><a href="../../c/DRM/index.html" class="mini "><span class="badge purple"><svg class="icon display" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8m-4-4v4M5.5 13.5l4-4 3 2 4-5"/></svg></span><span>DRM</span><small>2</small></a><a href="../../c/I2C/index.html" class="mini "><span class="badge teal"><svg class="icon chip" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx=".7"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg></span><span>I2C</span><small>2</small></a><a href="../../c/%E8%AE%BE%E5%A4%87%E6%A0%91/index.html" class="mini "><span class="badge orange"><svg class="icon tree" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="5" height="5" rx="1"/><rect x="17" y="16" width="5" height="5" rx="1"/><path d="M12 7v4m-7.5 5v-5h15v5"/></svg></span><span>设备树</span><small>2</small></a></div>
+<a href="../../index.html#columns" class="all-cols">查看专栏索引 <svg class="icon arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div></div>
+<a class="" href="../../archive.html">归档</a>
+</nav>
+<div class="tools"><button class="find" aria-label="搜索文章"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><span>搜索文章</span><kbd>/</kbd></button>
+<button class="theme" aria-label="切换深浅主题" title="切换深浅主题"><svg class="icon moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.1 9.1 0 1 0 21 14Z"/></svg><svg class="icon sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button></div>
+</div></header>
+<main>
+<div class="wrap"><div class="crumb"><a href="../../index.html#columns">专栏索引</a><i class="sep">/</i><a href="index.html">V4L2</a><i class="sep">/</i>第 1 篇</div>
+<div class="reader"><article>
+<header class="byline"><h1>V4L2 中三大结构体</h1>
+<div><a href="index.html" class="type blue">V4L2</a><time datetime="2026-12-29">2026.12.29</time></div></header>
+<div class="prose"><h2 id="s1">概述</h2>
+<p>首先大致讲述一下v4l2_device、v4l2_subdevice、video_device在v4l2子系统中扮演什么角色</p>
+<ul>
+<li>
+<p>v4l2_device：扮演一个管理者的角色，由他统一管理某一个视频采集模块上的所有设备。这些设备可以称为子设备。他是一个软件抽象，并没有实际的物理硬件与其对应（后续叫其管家）。</p>
+</li>
+<li>
+<p>v4l2_subdev：代表子设备，子设备对应视频采集系统上的各个硬件模块/功能模块，这些子设备一般都有自己独立的驱动。</p>
+</li>
+<li>
+<p>video_device：他是v4l2子系统为用户空间提供的数据接口，用户空间可以通过它来向对应的子设备发送控制命令。</p>
+</li>
+</ul>
+<p>举一些例子理解：</p>
+<p><img src="V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.assets/image-20261228182133963.png" alt="image-20261228182133963" loading="lazy"></p>
+<ul>
+<li>
+<p>案例1：对于老版本nxp的imx6ull，其视频采集链路相对简单，只有一条路径，图像数据从sensor → 到soc的csi控制器 → DDR。这条链路中注册了一个子设备，一个管家还有一个数据接口。</p>
+</li>
+<li>
+<p>案例2：现代的视频采集链路则更为复杂，往往有多条链路输出不同的视频流，往往需要注册多个子设备和多个管家。以瑞芯微的方案为例，选取其中的两条链路分析，一条是未经isp处理cif直接输出，另外一条经过了isp处理后再输出。</p>
+</li>
+</ul>
+<p>可以发现：</p>
+<p>1、一个<code>v4l2_device</code>管家管理一条数据链路，这个管家往往是由这条链路最末端的设备驱动来注册。几条链路一般就有几个管家。</p>
+<p>2、链路的上游结点一般是充当子设备<code>v4l2_subdev</code>的角色，整条链路的子设备交由管家管理。</p>
+<p>3、<code>video_device</code> 通常由需要向用户空间提供独立数据访问接口的驱动注册，大部分情况是处于数据链路最末端的设备需要注册，例如 CIF 和 ISP 。仅负责硬件之间数据传输的模块一般无须注册独立的图像采集节点。</p>
+<p>4、一般来说，在摄像头采集系统中，负责注册 <code>v4l2_device</code> 的设备驱动，通常也会注册一个或多个 <code>video_device</code>，从而实现对内管理子设备、对外提供数据访问接口的功能。一个 <code>v4l2_device</code> 可以关联多个 <code>video_device</code>，每个 <code>video_device</code> 必须关联一个 <code>v4l2_device</code>。</p>
+<p>5、一个结点既可以注册<code>v4l2_device</code>作为链路的管理者的同时也可以注册<code>v4l2_subdev</code>作为下游链路的子节点。比如这里的CIF图像采集器，输出图像的同时也通过SDITF想ISP传输图像数据。</p>
+<h2 id="s2">v4l2_device</h2>
+<p>主设备：该结构体是整个输入设备的总结构体，其充当一个管家的角色管理着其下所有子设备。这个结构体只是一个抽象，并不代表具体硬件实例。</p>
+<h3>结构体成员</h3>
+<figure class="code compact"><figcaption><span>C　28 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">// include/media/v4l2-device.h</span>
+    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> {</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> *<span class="hljs-title">dev</span>;</span>  			 <span class="hljs-comment">// 父设备指针，指向那个注册它的硬件设备</span>
+        								<span class="hljs-comment">//通过这个指针，V4L2 框架可以访问底层 Linux 设备</span>
+    <span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)  <span class="hljs-comment">// 用于关联 Media Controller 框架中的媒体设备</span></span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">media_device</span> *<span class="hljs-title">mdev</span>;</span>
+    <span class="hljs-meta">#<span class="hljs-keyword">endif</span>  </span>
+        
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">subdevs</span>;</span>	 <span class="hljs-comment">//子设备的v4l2_subdev结构体都挂载此链表中</span>
+        <span class="hljs-type">spinlock_t</span> lock;			<span class="hljs-comment">//自旋锁，保护子设备链表</span>
+        
+        <span class="hljs-type">char</span> name[V4L2_DEVICE_NAME_SIZE];	<span class="hljs-comment">//v4l2设备名</span>
+        
+        <span class="hljs-comment">// 用于子设备向父设备发送通知</span>
+        <span class="hljs-type">void</span> (*notify)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd, <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> notification, <span class="hljs-type">void</span> *arg);
+        
+        <span class="hljs-comment">//v4l2控件，用于控制摄像头曝光，亮度，对比度，饱和度等</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_ctrl_handler</span> *<span class="hljs-title">ctrl_handler</span>;</span>
+        
+        <span class="hljs-comment">// 设备优先级状态</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_prio_state</span> <span class="hljs-title">prio</span>;</span>
+        
+        <span class="hljs-comment">// struct v4l2_device结构体的引用计数，等于0时才释放</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kref</span> <span class="hljs-title">ref</span>;</span>
+        
+        <span class="hljs-comment">// 引用计数ref为0时，调用release函数进行释放资源和清理工作</span>
+        <span class="hljs-type">void</span> (*release)(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev);
+    };
+</code></pre></figure><p>大多数情况下，都会将这个结构体嵌入到一个更大的结构体中以提供v4l2框架的功能，此为驱动自定义的结构体.</p>
+<p>以imx6ull的cis驱动为例：</p>
+<figure class="code "><figcaption><span>C　10 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mx6s_csi_dev</span> {</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span>		*<span class="hljs-title">dev</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span>	*<span class="hljs-title">sd</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span>	<span class="hljs-title">v4l2_dev</span>;</span>		<span class="hljs-comment">//管家</span>
+<span class="hljs-comment">//...</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_async_subdev</span>	<span class="hljs-title">asd</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_async_notifier</span>	<span class="hljs-title">subdev_notifier</span>;</span>
+
+};
+</code></pre></figure><h3>相关函数</h3>
+<h4>v4l2_device_register</h4>
+<p>该函数用于注册并初始化一个v4l2_device</p>
+<figure class="code compact"><figcaption><span>C　29 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_device_register</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev, <span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-keyword">if</span> (v4l2_dev == <span class="hljs-literal">NULL</span>)
+		<span class="hljs-keyword">return</span> -EINVAL;
+    <span class="hljs-comment">//①、初始化结构体</span>
+	INIT_LIST_HEAD(&amp;v4l2_dev-&gt;subdevs);	<span class="hljs-comment">//初始化子设备链表</span>
+	spin_lock_init(&amp;v4l2_dev-&gt;lock);	<span class="hljs-comment">//初始化锁</span>
+	v4l2_prio_init(&amp;v4l2_dev-&gt;prio);
+	kref_init(&amp;v4l2_dev-&gt;ref);
+    <span class="hljs-comment">//②、绑定父设备</span>
+	get_device(dev);		<span class="hljs-comment">//增加父设备dev的引用计数</span>
+	v4l2_dev-&gt;dev = dev;	<span class="hljs-comment">//将v4l2_dev-&gt;dev指向device</span>
+	<span class="hljs-keyword">if</span> (dev == <span class="hljs-literal">NULL</span>) {
+		<span class="hljs-comment">//如果父设备指针为空，那么v4l2_dev的name字段不能为空</span>
+		<span class="hljs-keyword">if</span> (WARN_ON(!v4l2_dev-&gt;name[<span class="hljs-number">0</span>]))
+			<span class="hljs-keyword">return</span> -EINVAL;
+		<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+	}
+
+	<span class="hljs-comment">/* 填充name字段为父设备驱动名 内核设备名 */</span>
+	<span class="hljs-keyword">if</span> (!v4l2_dev-&gt;name[<span class="hljs-number">0</span>])
+		<span class="hljs-built_in">snprintf</span>(v4l2_dev-&gt;name, <span class="hljs-keyword">sizeof</span>(v4l2_dev-&gt;name), <span class="hljs-string">&quot;%s %s&quot;</span>,
+			dev-&gt;driver-&gt;name, dev_name(dev));
+    
+    <span class="hljs-comment">//③、将管家v4l2_device设置为父设备device私有数据</span>
+	<span class="hljs-keyword">if</span> (!dev_get_drvdata(dev))		 <span class="hljs-comment">//如果dev-&gt;driver_data为空，那么就将其指向v4l2_dev</span>
+		dev_set_drvdata(dev, v4l2_dev);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+</code></pre></figure><p>①、初始化传入的v4l2_device结构体，将其引用计数置为1，初始化链表，锁等等</p>
+<p>②、绑定父设备，这里会增加父设备（device）的引用计数，如果没有父设备，父设备get_device 内部会判断然后返回null。</p>
+<p>对于没有父设备的情况，那么v4l2_device的 name 必须是在结构体注册之前被分配好了的。按照代码的逻辑就是v4l2_device的name字段必须是存在的不能为空。为何如此：</p>
+<figure class="code "><figcaption><span>C　13 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_unregister</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span>, *<span class="hljs-title">next</span>;</span>
+
+	<span class="hljs-comment">/* Just return if v4l2_dev is NULL or if it was already
+	 * unregistered before. */</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev == <span class="hljs-literal">NULL</span> || !v4l2_dev-&gt;name[<span class="hljs-number">0</span>])
+		<span class="hljs-keyword">return</span>;
+	v4l2_device_disconnect(v4l2_dev);
+    <span class="hljs-comment">//..</span>
+    <span class="hljs-comment">/* Mark as unregistered, thus preventing duplicate unregistrations */</span>
+	v4l2_dev-&gt;name[<span class="hljs-number">0</span>] = <span class="hljs-string">&#x27;\0&#x27;</span>;
+}
+</code></pre></figure><p>可以看到v4l2框架在注销一个v4l2_device的时候是通过其name字段来判断此结构体是否已经注销了，避免重复注销</p>
+<p>③、将v4l2_device结构体绑定成父设备device的私有数据drv_data。这样做是为应对某些只能拿到struct device *的情况，可以从device -&gt;drv_date属性推出v4l2_device进一步推出其他结构体。</p>
+<figure class="code "><figcaption><span>C　8 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">mx6s_csi_remove</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> platform_device *pdev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span> =</span> dev_get_drvdata(&amp;pdev-&gt;dev);
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mx6s_csi_dev</span> *<span class="hljs-title">csi_dev</span> =</span> container_of(v4l2_dev, <span class="hljs-keyword">struct</span> mx6s_csi_dev, v4l2_dev);
+<span class="hljs-comment">//...</span>
+	v4l2_device_unregister(&amp;csi_dev-&gt;v4l2_dev);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+</code></pre></figure><h4>v4l2_device_disconnect</h4>
+<figure class="code "><figcaption><span>C　10 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_disconnect</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-keyword">if</span> (v4l2_dev-&gt;dev == <span class="hljs-literal">NULL</span>)
+		<span class="hljs-keyword">return</span>;
+
+	<span class="hljs-keyword">if</span> (dev_get_drvdata(v4l2_dev-&gt;dev) == v4l2_dev)		<span class="hljs-comment">//判断父设备是否绑定这个v4l2_device作为私有数据</span>
+		dev_set_drvdata(v4l2_dev-&gt;dev, <span class="hljs-literal">NULL</span>);	<span class="hljs-comment">//解绑父设备私有数据</span>
+	put_device(v4l2_dev-&gt;dev);					<span class="hljs-comment">//减少父设备的引用计数</span>
+	v4l2_dev-&gt;dev = <span class="hljs-literal">NULL</span>;					<span class="hljs-comment">//置父设备指针为空</span>
+}
+</code></pre></figure><p>热插拔设备断开时调用此函数。主要功能是取消v4l2_device与父设备的连接。</p>
+<h4>v4l2_device_unregister</h4>
+<figure class="code "><figcaption><span>C　18 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_unregister</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span>, *<span class="hljs-title">next</span>;</span>
+<span class="hljs-comment">//用name或空指针判断v4l2_device释放已被释放</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev == <span class="hljs-literal">NULL</span> || !v4l2_dev-&gt;name[<span class="hljs-number">0</span>])
+		<span class="hljs-keyword">return</span>;
+    <span class="hljs-comment">//解绑父设备</span>
+	v4l2_device_disconnect(v4l2_dev);
+
+	<span class="hljs-comment">//注销所有子设备</span>
+	list_for_each_entry_safe(sd, next, &amp;v4l2_dev-&gt;subdevs, list) {
+		v4l2_device_unregister_subdev(sd);
+        <span class="hljs-comment">//...</span>
+        <span class="hljs-comment">//这里iic或者spi设备如果定义了某个宏，会将client一起删除</span>
+	}
+	<span class="hljs-comment">/* Mark as unregistered, thus preventing duplicate unregistrations */</span>
+	v4l2_dev-&gt;name[<span class="hljs-number">0</span>] = <span class="hljs-string">&#x27;\0&#x27;</span>;		<span class="hljs-comment">//标记已经注销</span>
+}
+</code></pre></figure><p>函数用来注销一个v4l2_device：断开父设备 + 清空 subdev 名单（必要时拆掉它创建的 I2C/SPI 设备）+ 用空 <code>name</code> 表示已注销。</p>
+<p>但是这里面并没有释放结构体本身的操作，原因是因为在驱动被移除的时候，某些进程可能仍然持有着/dev/video0的句柄fd，仍然可以通过video_device找到v4l2_device。所以如果其被释放了有可能会出现访问野指针的情况内核崩溃。</p>
+<p>该结构体通常由其内部的release函数来进行释放，在v4l2_device的引用计数为0的时候，其会调用内部的release函数，清理整个v4l2相关资源，甚至是驱动中用户定义的设备结构体。</p>
+<h4>put与release</h4>
+<figure class="code "><figcaption><span>C　14 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_device_put</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>	<span class="hljs-comment">//引用计数-1</span>
+{
+	<span class="hljs-keyword">return</span> kref_put(&amp;v4l2_dev-&gt;ref, v4l2_device_release);	<span class="hljs-comment">//减小v4l2_dev的引用计数，为0时调用回调</span>
+}
+<span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_device_get</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>  <span class="hljs-comment">//引用计数+1</span>
+    
+<span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_release</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> kref *ref)</span>	
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span> =</span>
+		container_of(ref, <span class="hljs-keyword">struct</span> v4l2_device, ref);
+
+	<span class="hljs-keyword">if</span> (v4l2_dev-&gt;release)		<span class="hljs-comment">//判断驱动是否注册了release</span>
+		v4l2_dev-&gt;release(v4l2_dev);		<span class="hljs-comment">//调用驱动注册的release</span>
+}
+</code></pre></figure><p>这里v4l2_device_release中如果驱动没有给v4l2_device管家注册release的话那么那么v4l2子系统也不会自己释放这个对象。因为 <code>v4l2_device</code> 通常嵌在驱动私有结构中，其内存一搬都是跟随着那个私有结构体一起分配的，V4L2 核心不知道该如何释放它。</p>
+<h2 id="s3">video_device</h2>
+<p><code>video_device</code> 是 V4L2 框架用于向用户空间提供设备访问接口的结构体。在摄像头数据采集链路中，通常由具有独立数据采集、数据输入或者内存交互能力，并且需要向用户空间提供数据交换接口的功能模块注册 <code>/dev/videoN</code> 节点。这些模块通常具有 DMA 传输能力和独立的缓冲区队列。大部分情况是处于数据链路最末端的设备需要注册，且该设备一般需要同时注册<code>v4l2_device</code>和<code>video_device</code></p>
+<p>对于仅负责硬件之间数据传输、信号转换和图像处理的中间功能模块，通常将其抽象为 <code>v4l2_subdev</code>，必要时可以注册 <code>/dev/v4l-subdevN</code> 节点，供用户空间配置其工作参数。</p>
+<h3>video_device结构体成员</h3>
+<p>v4l2-dev.h：</p>
+<figure class="code "><figcaption><span>C　23 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span>
+{</span>
+    <span class="hljs-comment">//...</span>
+	<span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_file_operations</span> *<span class="hljs-title">fops</span>;</span>	<span class="hljs-comment">//文件操作集，open，read，ioctl，mmap等等</span>
+	<span class="hljs-comment">/* sysfs */</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> <span class="hljs-title">dev</span>;</span>		<span class="hljs-comment">//注册字符设备时用于自动生成设备结点</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">cdev</span> *<span class="hljs-title">cdev</span>;</span>		<span class="hljs-comment">//字符设备</span>
+
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span>;</span>	<span class="hljs-comment">//V4L2 子系统的逻辑父设备(管家)</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> *<span class="hljs-title">dev_parent</span>;</span>		<span class="hljs-comment">//内核物理父设备</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vb2_queue</span> *<span class="hljs-title">queue</span>;</span>	<span class="hljs-comment">//videobuf2 缓冲队列</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_ctrl_handler</span> *<span class="hljs-title">ctrl_handler</span>;</span>	<span class="hljs-comment">//control控件相关</span>
+	<span class="hljs-comment">/* device info */</span>
+	<span class="hljs-type">char</span> name[<span class="hljs-number">32</span>];		<span class="hljs-comment">//设备名</span>
+	<span class="hljs-type">int</span> minor;			<span class="hljs-comment">//次设备号，设备注册失败时为-1</span>
+
+	<span class="hljs-comment">/* callbacks */</span>
+	<span class="hljs-type">void</span> (*release)(<span class="hljs-keyword">struct</span> video_device *vdev);		<span class="hljs-comment">//卸载驱动时自动调用，释放资源</span>
+
+	<span class="hljs-comment">/* ioctl callbacks */</span>
+	<span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_ioctl_ops</span> *<span class="hljs-title">ioctl_ops</span>;</span>		<span class="hljs-comment">//ioctl回调表</span>
+
+};
+</code></pre></figure><p>①、const struct v4l2_file_operations *fops：是应用层打开/dev/videox的入口</p>
+<p>②、struct v4l2_device *v4l2_dev：可以将csi控制器看成子设备，其归管家管理。</p>
+<p>③、struct device *dev_parent：是纯硬件底层的父，指向 CSI 的 platform_device，大部分情况不需要自己设置，继承管家的</p>
+<p>④、const struct v4l2_ioctl_ops *ioctl_ops：记录主机驱动csi提供的所有操作设备函数的地址。</p>
+<p>⑤、struct vb2_queue *queue：与缓冲数据操作有关（摄像头数据传输核心）。</p>
+<h3>相关函数</h3>
+<h4>videodev_init</h4>
+<p><code>videodev</code> 模块在子系统初始化时注册：主设备号 81 和 class <code>video4linux</code>：</p>
+<figure class="code "><figcaption><span>C　22 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">int</span> __init <span class="hljs-title function_">videodev_init</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span>
+{
+	<span class="hljs-type">dev_t</span> dev = MKDEV(VIDEO_MAJOR, <span class="hljs-number">0</span>);	<span class="hljs-comment">//主设备号81</span>
+	<span class="hljs-type">int</span> ret;
+	printk(KERN_INFO <span class="hljs-string">&quot;Linux video capture interface: v2.00\n&quot;</span>);
+    <span class="hljs-comment">//分配256个次设备号，也就是说最多支持256个video_device设备</span>
+	ret = register_chrdev_region(dev, VIDEO_NUM_DEVICES, VIDEO_NAME);
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		printk(KERN_WARNING <span class="hljs-string">&quot;videodev: unable to get major %d\n&quot;</span>,
+				VIDEO_MAJOR);
+		<span class="hljs-keyword">return</span> ret;
+	}
+
+	ret = class_register(&amp;video_class);	<span class="hljs-comment">//创建对应的类</span>
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		unregister_chrdev_region(dev, VIDEO_NUM_DEVICES);
+		printk(KERN_WARNING <span class="hljs-string">&quot;video_dev: class_register failed\n&quot;</span>);
+		<span class="hljs-keyword">return</span> -EIO;
+	}
+
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+</code></pre></figure><h4>video_register_device</h4>
+<figure class="code compact"><figcaption><span>C　192 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-keyword">inline</span> <span class="hljs-type">int</span> __must_check <span class="hljs-title function_">video_register_device</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> video_device *vdev,
+		<span class="hljs-type">int</span> type, <span class="hljs-type">int</span> nr)</span>
+{
+	<span class="hljs-keyword">return</span> __video_register_device(vdev, type, nr, <span class="hljs-number">1</span>, vdev-&gt;fops-&gt;owner);
+}
+<span class="hljs-comment">//注册一个字符设备viceo_device</span>
+<span class="hljs-comment">/*
+	type：设备类型
+	nr：次设备号
+	warn_if_nr_in_use：如果该次设备号被占用内核分配别的是否需要给出警告
+	owner：这个字符设备所属模块
+*/</span>
+<span class="hljs-type">int</span> __video_register_device(<span class="hljs-keyword">struct</span> video_device *vdev, <span class="hljs-type">int</span> type, <span class="hljs-type">int</span> nr,
+		<span class="hljs-type">int</span> warn_if_nr_in_use, <span class="hljs-keyword">struct</span> module *owner)
+{
+	<span class="hljs-type">int</span> i = <span class="hljs-number">0</span>;
+	<span class="hljs-type">int</span> ret;
+	<span class="hljs-type">int</span> minor_offset = <span class="hljs-number">0</span>;
+	<span class="hljs-type">int</span> minor_cnt = VIDEO_NUM_DEVICES;
+	<span class="hljs-type">const</span> <span class="hljs-type">char</span> *name_base;
+
+	vdev-&gt;minor = <span class="hljs-number">-1</span>;	<span class="hljs-comment">//表示“从未注册成功”。后面失败路径也会把它设回 -1。</span>
+
+	<span class="hljs-comment">//release必须有：最后一个引用放下时，内核靠它释放 video_device（动态分配用 video_device_release，嵌在大结构里用 video_device_release_empty）。</span>
+	<span class="hljs-keyword">if</span> (WARN_ON(!vdev-&gt;release))		<span class="hljs-comment">//检查release是否存在</span>
+		<span class="hljs-keyword">return</span> -EINVAL;
+	
+	<span class="hljs-keyword">if</span> (WARN_ON(!vdev-&gt;v4l2_dev))		<span class="hljs-comment">//检查管家是否存在</span>
+		<span class="hljs-keyword">return</span> -EINVAL;
+
+	<span class="hljs-comment">/* v4l2_fh support */</span>
+	spin_lock_init(&amp;vdev-&gt;fh_lock);
+	INIT_LIST_HEAD(&amp;vdev-&gt;fh_list);
+
+	<span class="hljs-comment">/* Part 1: check device type，决定名字用那一组比如/dev/videoN 和后面用哪张bitmap*/</span>
+	<span class="hljs-keyword">switch</span> (type) {
+	<span class="hljs-keyword">case</span> VFL_TYPE_GRABBER:
+		name_base = <span class="hljs-string">&quot;video&quot;</span>;
+		<span class="hljs-keyword">break</span>;
+	<span class="hljs-keyword">case</span> VFL_TYPE_VBI:
+		name_base = <span class="hljs-string">&quot;vbi&quot;</span>;
+		<span class="hljs-keyword">break</span>;
+	<span class="hljs-comment">//...</span>
+	}
+	<span class="hljs-comment">//判断这些属性若为空，就自动继承管家v4l2_dev的</span>
+	vdev-&gt;vfl_type = type;
+	vdev-&gt;cdev = <span class="hljs-literal">NULL</span>;
+	<span class="hljs-keyword">if</span> (vdev-&gt;dev_parent == <span class="hljs-literal">NULL</span>)	<span class="hljs-comment">//没有指定物理父设备，默认跟着管家绑定</span>
+		vdev-&gt;dev_parent = vdev-&gt;v4l2_dev-&gt;dev;
+	<span class="hljs-keyword">if</span> (vdev-&gt;ctrl_handler == <span class="hljs-literal">NULL</span>)	
+		vdev-&gt;ctrl_handler = vdev-&gt;v4l2_dev-&gt;ctrl_handler;
+	<span class="hljs-keyword">if</span> (vdev-&gt;prio == <span class="hljs-literal">NULL</span>)
+		vdev-&gt;prio = &amp;vdev-&gt;v4l2_dev-&gt;prio;		<span class="hljs-comment">//设备优先级</span>
+
+	<span class="hljs-comment">/* Part 2: find a free minor, device node number and device index. */</span>
+    
+	<span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_VIDEO_FIXED_MINOR_RANGES</span>
+    <span class="hljs-comment">//如果定义了这个宏，那么会根据不同设备类型来划分不同次设备号的范围</span>
+	<span class="hljs-keyword">switch</span> (type) {
+	<span class="hljs-keyword">case</span> VFL_TYPE_GRABBER:
+		minor_offset = <span class="hljs-number">0</span>;	<span class="hljs-comment">//在数组中的偏移</span>
+		minor_cnt = <span class="hljs-number">64</span>;		<span class="hljs-comment">//该类型支持最大的设备数量</span>
+		<span class="hljs-keyword">break</span>;
+	<span class="hljs-keyword">case</span> VFL_TYPE_RADIO:
+		minor_offset = <span class="hljs-number">64</span>;
+		minor_cnt = <span class="hljs-number">64</span>;
+		<span class="hljs-keyword">break</span>;
+	<span class="hljs-keyword">case</span> VFL_TYPE_VBI:
+		minor_offset = <span class="hljs-number">224</span>;
+		minor_cnt = <span class="hljs-number">32</span>;
+		<span class="hljs-keyword">break</span>;
+	<span class="hljs-keyword">default</span>:
+		minor_offset = <span class="hljs-number">128</span>;
+		minor_cnt = <span class="hljs-number">64</span>;
+		<span class="hljs-keyword">break</span>;
+	}
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+
+	<span class="hljs-comment">/*挑选一个结点号num */</span>
+	mutex_lock(&amp;videodev_lock);
+    <span class="hljs-comment">//根据video_device类型（vdev-&gt;vfl_type）去对应的bitmap中找空闲结点号</span>
+	nr = devnode_find(vdev, nr == <span class="hljs-number">-1</span> ? <span class="hljs-number">0</span> : nr, minor_cnt);
+	<span class="hljs-keyword">if</span> (nr == minor_cnt)	<span class="hljs-comment">//nr不一定从0开始找，找到minor_cnt，没找到在回头从0开始</span>
+		nr = devnode_find(vdev, <span class="hljs-number">0</span>, minor_cnt);
+	<span class="hljs-keyword">if</span> (nr == minor_cnt) {
+		printk(KERN_ERR <span class="hljs-string">&quot;could not get a free device node number\n&quot;</span>);
+		mutex_unlock(&amp;videodev_lock);
+		<span class="hljs-keyword">return</span> -ENFILE;		<span class="hljs-comment">//没有结点了返回-ENFILE</span>
+	}
+    
+<span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_VIDEO_FIXED_MINOR_RANGES</span>
+	<span class="hljs-comment">/* 如果定义了这个fixed宏，设备节点号与次设备号一一映射 */</span>
+	i = nr;			<span class="hljs-comment">//将次设备号赋值为节点号nr</span>
+<span class="hljs-meta">#<span class="hljs-keyword">else</span></span>
+	<span class="hljs-comment">/* 设备节点号与次设备号相互独立，因此我们只需找到第一个空闲的次设备号。 */</span>
+	<span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; VIDEO_NUM_DEVICES; i++)	<span class="hljs-comment">//开始找空闲次设备号，VIDEO_NUM_DEVICES = 256</span>
+		<span class="hljs-keyword">if</span> (video_device[i] == <span class="hljs-literal">NULL</span>)	<span class="hljs-comment">//i是video_device[]数组下标对应次设备号</span>
+			<span class="hljs-keyword">break</span>;
+	<span class="hljs-keyword">if</span> (i == VIDEO_NUM_DEVICES) {
+		mutex_unlock(&amp;videodev_lock);
+		printk(KERN_ERR <span class="hljs-string">&quot;could not get a free minor\n&quot;</span>);
+		<span class="hljs-keyword">return</span> -ENFILE;		<span class="hljs-comment">//次设备号不足</span>
+	}
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+	vdev-&gt;minor = i + minor_offset;	<span class="hljs-comment">//次设备号（有定义宏，根据不同类型设备做偏移；没有，不偏移）</span>
+	vdev-&gt;num = nr;					<span class="hljs-comment">//结点号</span>
+	devnode_set(vdev);		<span class="hljs-comment">//在bitmap中标记这个结点号被使用过</span>
+
+	<span class="hljs-comment">/* Should not happen since we thought this minor was free */</span>
+	WARN_ON(video_device[vdev-&gt;minor] != <span class="hljs-literal">NULL</span>);
+    <span class="hljs-comment">//在 同一个 v4l2_dev 下，给这条流编一个 index（0,1,2…）。一块 SoC 上挂多个 /dev/video* 时用来区分，会	出现在 sysfs 的 index 属性里</span>
+	vdev-&gt;index = get_index(vdev);
+    
+	video_device[vdev-&gt;minor] = vdev;	<span class="hljs-comment">//v4l2用video_device[]数组来存储所有的video_device,之后 open(&quot;/dev/video0&quot;) 走</span>
+	mutex_unlock(&amp;videodev_lock);
+
+	<span class="hljs-keyword">if</span> (vdev-&gt;ioctl_ops)
+		determine_valid_ioctls(vdev);
+
+	<span class="hljs-comment">/* Part 3: Initialize the character device */</span>
+	vdev-&gt;cdev = cdev_alloc();		<span class="hljs-comment">//向内核申请一个字符设备</span>
+	<span class="hljs-keyword">if</span> (vdev-&gt;cdev == <span class="hljs-literal">NULL</span>) {
+		ret = -ENOMEM;
+		<span class="hljs-keyword">goto</span> cleanup;
+	}
+	vdev-&gt;cdev-&gt;ops = &amp;v4l2_fops;	<span class="hljs-comment">//字符设备文件操作集file_operation</span>
+	vdev-&gt;cdev-&gt;owner = owner;
+	ret = cdev_add(vdev-&gt;cdev, MKDEV(VIDEO_MAJOR, vdev-&gt;minor), <span class="hljs-number">1</span>);	<span class="hljs-comment">//向内核注册</span>
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		printk(KERN_ERR <span class="hljs-string">&quot;%s: cdev_add failed\n&quot;</span>, __func__);
+		kfree(vdev-&gt;cdev);
+		vdev-&gt;cdev = <span class="hljs-literal">NULL</span>;
+		<span class="hljs-keyword">goto</span> cleanup;
+	}
+	<span class="hljs-comment">//注册字符设备那一套</span>
+	<span class="hljs-comment">/* Part 4: register the device with sysfs */</span>
+	vdev-&gt;dev.class = &amp;video_class;
+	vdev-&gt;dev.devt = MKDEV(VIDEO_MAJOR, vdev-&gt;minor);
+	vdev-&gt;dev.parent = vdev-&gt;dev_parent;	<span class="hljs-comment">//指定物理父设备</span>
+	dev_set_name(&amp;vdev-&gt;dev, <span class="hljs-string">&quot;%s%d&quot;</span>, name_base, vdev-&gt;num);
+	ret = device_register(&amp;vdev-&gt;dev);		<span class="hljs-comment">//自动注册设备节点/dev/videoN</span>
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		printk(KERN_ERR <span class="hljs-string">&quot;%s: device_register failed\n&quot;</span>, __func__);
+		<span class="hljs-keyword">goto</span> cleanup;
+	}
+	<span class="hljs-comment">/* 注册释放回调函数，当此物理设备device的最后一个引用被释放时，该函数会被调用。 */</span>
+	vdev-&gt;dev.release = v4l2_device_release;
+	<span class="hljs-comment">//判断实际节点号是否是理论节点号nr，不是则报警告</span>
+	<span class="hljs-keyword">if</span> (nr != <span class="hljs-number">-1</span> &amp;&amp; nr != vdev-&gt;num &amp;&amp; warn_if_nr_in_use)
+		printk(KERN_WARNING <span class="hljs-string">&quot;%s: requested %s%d, got %s\n&quot;</span>, __func__,
+			name_base, nr, video_device_node_name(vdev));
+
+	<span class="hljs-comment">/*增加管家的引用计数 */</span>
+	v4l2_device_get(vdev-&gt;v4l2_dev);
+
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+    <span class="hljs-comment">//只有驱动绑了 media_device 才走</span>
+	<span class="hljs-comment">/* Part 5: Register the entity. */</span>
+	<span class="hljs-keyword">if</span> (vdev-&gt;v4l2_dev-&gt;mdev &amp;&amp;
+	    vdev-&gt;vfl_type != VFL_TYPE_SUBDEV) {
+		vdev-&gt;entity.type = MEDIA_ENT_T_DEVNODE_V4L;
+		vdev-&gt;entity.name = vdev-&gt;name;
+		vdev-&gt;entity.info.dev.major = VIDEO_MAJOR;
+		vdev-&gt;entity.info.dev.minor = vdev-&gt;minor;
+		ret = media_device_register_entity(vdev-&gt;v4l2_dev-&gt;mdev,
+			&amp;vdev-&gt;entity);
+		<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>)
+			printk(KERN_WARNING
+			       <span class="hljs-string">&quot;%s: media_device_register_entity failed\n&quot;</span>,
+			       __func__);
+	}
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+    <span class="hljs-comment">/*置上之后 video_is_registered() 为真，v4l2_open 才放行。
+		注销时 video_unregister_device() 先清这一位，再 device_unregister()，避免和 open 抢
+	*/</span>
+	<span class="hljs-comment">/* Part 6: Activate this minor. The char device can now be used. */</span>
+	set_bit(V4L2_FL_REGISTERED, &amp;vdev-&gt;flags);
+
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+<span class="hljs-comment">//失败回滚</span>
+cleanup:
+	mutex_lock(&amp;videodev_lock);
+	<span class="hljs-keyword">if</span> (vdev-&gt;cdev)
+		cdev_del(vdev-&gt;cdev);
+	video_device[vdev-&gt;minor] = <span class="hljs-literal">NULL</span>;
+	devnode_clear(vdev);
+	mutex_unlock(&amp;videodev_lock);
+	<span class="hljs-comment">/* Mark this video device as never having been registered. */</span>
+	vdev-&gt;minor = <span class="hljs-number">-1</span>;
+	<span class="hljs-keyword">return</span> ret;
+}
+EXPORT_SYMBOL(__video_register_device);
+</code></pre></figure><p>①、24~29行：条件检查，video_device在注册之前必须先指定了其结构体内部的<code>release</code>函数和逻辑父设备v4l2_dev。其中<code>release</code>函数的作用是在设备注册失败的时候回滚释放内存，具体实现是video_device_release (mxcapture驱动注册的) 内部是kfree（vdev）。</p>
+<p>②、35~54行：part1，检查设备类型。这里对于不同类型的设备，最后创建出来的<code>/dev/*</code>结点不同，他根据传入参数type来判断。同时指定后面设备的节点号要选用哪张bitmap图上的节点号（不同type类型的设备有一张自己的bitmap）。并且填充结构体的部分字段。</p>
+<p>③、55~119行：part2，为video_device在bitmap中寻找一个空闲的结点号<code>num</code>和分配一个合适的次设备号<code>minor</code>。</p>
+<figure class="code "><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code>vdev-&gt;num    = 节点号  →  出现在名字里：/dev/video0、/dev/video1
+vdev-&gt;minor  = 次设备号 →  和主设备号 <span class="hljs-number">81</span> 组成 <span class="hljs-type">dev_t</span>：<span class="hljs-number">81</span>:minor
+</code></pre></figure><p>这里根据是否定义了<code>CONFIG_VIDEO_FIXED_MINOR_RANGES</code>l来分为两种情况。</p>
+<p>定义了：<strong>结点号=次设备号+偏移</strong>他先从自己的bitmap中寻找一个空闲的结点号，根据节点号和对应的偏移决定次设备号，最终将vdev存放在数组的对应位置里。举个例子：/dev/vbi0 对应的次设备号应该是 225</p>
+<p>未定义：那么他同样先在自身的<code>bitmap</code>中从前往后寻找一个空闲的节点号，同时也会从前往后遍历video_device[256]数组寻找一个空闲的次设备号（次设备号对应数组下标），这种方式结点号和次设备号之间没有关联。</p>
+<p>④、120~155行：part3和part4：注册字符设备的常规流程。注意147行将<strong>设备vdev-&gt;dev的release 设成 <code>v4l2_device_release</code></strong>：最后一个 <code>put_device</code> 时，也就是物理设备引用计数为0时，删 cdev、清 bitmap、调驱动 <code>vdev-&gt;release</code>释放video_device 结构体。这里对于video_device，每次open(“/dev/videoX”)都会通过 video_get(vdev)来增加vdev-&gt;dev的引用计数，close的时候会减小其引用计数。</p>
+<figure class="code "><figcaption><span>C　16 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_release</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *cd)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span> =</span> to_video_device(cd);
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span> =</span> vdev-&gt;v4l2_dev;
+<span class="hljs-comment">//...</span>
+	video_device[vdev-&gt;minor] = <span class="hljs-literal">NULL</span>;
+	cdev_del(vdev-&gt;cdev);
+	vdev-&gt;cdev = <span class="hljs-literal">NULL</span>;
+	devnode_clear(vdev);
+<span class="hljs-comment">//...</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev-&gt;release == <span class="hljs-literal">NULL</span>)
+		v4l2_dev = <span class="hljs-literal">NULL</span>;
+	vdev-&gt;release(vdev);		<span class="hljs-comment">//调用video_device的release</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev)
+		v4l2_device_put(v4l2_dev);
+}
+</code></pre></figure><p>此外若申请到的结点号不是nr的话会报“__video_register_device: requested video3, got video5”</p>
+<p>⑤、177行：set_bit(V4L2_FL_REGISTERED, &amp;vdev-&gt;flags); __video_register_device() 前面已经做完:分配 num/minor、cdev_add、device_register,这些完成之后，udev 可能马上创出 /dev/video0，用户也可能立刻 open。</p>
+<p>如果标志设早了，open 会进驱动，但 cdev/sysfs 还没齐，会踩半成品。所以 一切就绪之后才 set_bit用户才能open使用结点。</p>
+<p>总结：这个函数的核心功能就是把驱动填好的 <code>video_device</code> 变成内核里的字符设备：分配节点号和次设备号，挂上统一的 <code>v4l2_fops</code>，创建 <code>/dev/videoN</code> 这类节点，并打开 <code>V4L2_FL_REGISTERED</code> 让用户可以 <code>open</code>。</p>
+<hr>
+<p>几个问题：</p>
+<ul>
+<li>为什么需要设备结点号和设备号？不能使用一个？</li>
+</ul>
+<p>这里设备结点号是告诉用户这块soc上该类型的设备有几个了例如<code>/dev/videoN</code>，而次设备号minor是次设备号是给内核 cdev 用的唯一编号。此外这里为什么需要这个次设备号和数组 video_device[]呢？</p>
+<p>原因是video_device在注册cdev的时候使用的都是同一个file_operations</p>
+<figure class="code "><figcaption><span>C　6 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code>	<span class="hljs-comment">/* Part 3: Initialize the character device */</span>
+	vdev-&gt;cdev = cdev_alloc();
+	vdev-&gt;cdev-&gt;ops = &amp;v4l2_fops;
+	vdev-&gt;cdev-&gt;owner = owner;
+	ret = cdev_add(vdev-&gt;cdev, MKDEV(VIDEO_MAJOR, vdev-&gt;minor), <span class="hljs-number">1</span>);
+<span class="hljs-comment">//...</span>
+</code></pre></figure><p>我们每次通过open(“/dev/videoN”)来打开某一个设备文件调用的都是同一个file_operation里的open函数，我们要怎么区分它打开的是哪个设备（video_device）？这里我们看一下open函数:</p>
+<figure class="code "><figcaption><span>C　21 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_open</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filp)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-type">int</span> ret = <span class="hljs-number">0</span>;
+	mutex_lock(&amp;videodev_lock);
+	vdev = video_devdata(filp);		<span class="hljs-comment">//通过file来找具体的video_device</span>
+<span class="hljs-comment">//...</span>
+	<span class="hljs-keyword">if</span> (vdev-&gt;fops-&gt;open) {
+		<span class="hljs-keyword">if</span> (video_is_registered(vdev))
+			ret = vdev-&gt;fops-&gt;open(filp);
+		<span class="hljs-keyword">else</span>
+			ret = -ENODEV;
+	}
+
+<span class="hljs-comment">//...</span>
+	<span class="hljs-keyword">return</span> ret;
+}
+<span class="hljs-keyword">struct</span> video_device *<span class="hljs-title function_">video_devdata</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file)</span>
+{
+	<span class="hljs-keyword">return</span> video_device[iminor(file_inode(file))];<span class="hljs-comment">//从file的inode中找到设备的minor，再找到数组中的结构体</span>
+}
+</code></pre></figure><p>open函数的第一个参数是inode，这里我们需要知道一个inode对应一个特定的文件（/dev/videoN）我们open的时候这个inode就是对应设备文件的inode，<strong>而在inode中存放着该设备的次设备号minor</strong>，所以我们在open函数中可以通过inode中的次设备号在全局的video_device[]中寻找到我们所打开的/dev/videoN对应的video_device结构体。这就是其存在的意义！同时自己在写platform驱动的时候，需要用一个驱动匹配多个设备也是这个原理，依然可以这样操作！</p>
+<p>补充：这里涉及一个文件系统的知识，这里file是一个指向inode的指针，一个文件只有一个inode，但是可以有多个file，每次open都会在进程的file数组里创建一个特定的file指针指向打开文件的inode，而file指针在数组中的下标就是文件描述符fd。所以这就对应了一个文件可以被多个进程同时打开读取的设计思想，同时也可以理解从file里可以找到inode进而找到minor！</p>
+<ul>
+<li>为什么会结点号和次设备号之间会有两种对应关系？</li>
+</ul>
+<p>第一种方法是为了兼容老系统，现在又了udev之后一般都是使用第二种没用定义宏的方案。</p>
+<h4>video_unregister_device</h4>
+<figure class="code "><figcaption><span>C　13 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">video_unregister_device</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> video_device *vdev)</span>
+{
+	<span class="hljs-comment">/* Check if vdev was ever registered at all */</span>
+	<span class="hljs-keyword">if</span> (!vdev || !video_is_registered(vdev))
+		<span class="hljs-keyword">return</span>;
+
+	mutex_lock(&amp;videodev_lock);
+	<span class="hljs-comment">//取消flag标志位，应用不能open打开这个节点</span>
+	clear_bit(V4L2_FL_REGISTERED, &amp;vdev-&gt;flags);
+	mutex_unlock(&amp;videodev_lock);
+	device_unregister(&amp;vdev-&gt;dev);		<span class="hljs-comment">//注销字符设备/dev/videoX</span>
+}
+EXPORT_SYMBOL(video_unregister_device);
+</code></pre></figure><p>注意这个函数会先清理标志位，（避免应用程序在字符设备还没卸载完打开一个新的设备节点），然后注销对应的字符设备。但是此处并不会释放video_device结构体，这里会等到最后一次close时struct device的引用计数为0的时候调用kfree释放</p>
+<h2 id="s4">注册具体案例</h2>
+<p>以imx6ull的csi主机驱动mx6s_capture.c为例，该驱动对应的是数据链路最末端的设备csi控制器：</p>
+<ul>
+<li>imx6ull为自己的开发板的csi定义了一个结构体</li>
+</ul>
+<figure class="code "><figcaption><span>C　8 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mx6s_csi_dev</span> {</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span>		*<span class="hljs-title">dev</span>;</span>		<span class="hljs-comment">//指向csi物理设备本身</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span>	*<span class="hljs-title">sd</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span>	<span class="hljs-title">v4l2_dev</span>;</span>	<span class="hljs-comment">//虚拟设备，管家用来管理video_device和v4l2_subdev</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">vb2_queue</span>			<span class="hljs-title">vb2_vidq</span>;</span>
+<span class="hljs-comment">//...</span>
+};
+</code></pre></figure><ul>
+<li>主机驱动和设备匹配成功后的probe函数，用于注册video_device</li>
+</ul>
+<figure class="code compact"><figcaption><span>C　59 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">mx6s_csi_probe</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> platform_device *pdev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> *<span class="hljs-title">dev</span> =</span> &amp;pdev-&gt;dev;		<span class="hljs-comment">//设备树上csi物理设备指针</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mx6s_csi_dev</span> *<span class="hljs-title">csi_dev</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-comment">//为csi_dev结构体分配内存空间</span>
+	csi_dev = devm_kzalloc(dev, <span class="hljs-keyword">sizeof</span>(<span class="hljs-keyword">struct</span> mx6s_csi_dev), GFP_ATOMIC);
+	csi_dev-&gt;dev = dev;			<span class="hljs-comment">//指定device为设备树的csi物理设备</span>
+
+	<span class="hljs-comment">//给V4L2控制器（管家）起名字（内核日志显示用）</span>
+	<span class="hljs-built_in">snprintf</span>(csi_dev-&gt;v4l2_dev.name, <span class="hljs-keyword">sizeof</span>(csi_dev-&gt;v4l2_dev.name), <span class="hljs-string">&quot;CSI&quot;</span>);
+
+    <span class="hljs-comment">//注册V4L2父设备创建V4L2核心控制器（管理所有视频资源）</span>
+	ret = v4l2_device_register(dev, &amp;csi_dev-&gt;v4l2_dev);
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		dev_err(dev, <span class="hljs-string">&quot;v4l2_device_register() failed: %d\n&quot;</span>, ret);
+		<span class="hljs-keyword">return</span> -ENODEV;
+	}
+
+	<span class="hljs-comment">//使用kzalloc分配一个video_device结构体大小的内存</span>
+	vdev = video_device_alloc();
+	<span class="hljs-keyword">if</span> (vdev == <span class="hljs-literal">NULL</span>) {
+		ret = -ENOMEM;
+		<span class="hljs-keyword">goto</span> err_vdev;
+	}
+	<span class="hljs-built_in">snprintf</span>(vdev-&gt;name, <span class="hljs-keyword">sizeof</span>(vdev-&gt;name), <span class="hljs-string">&quot;mx6s-csi&quot;</span>);
+	<span class="hljs-comment">//初始化video_device结构体中所有成员</span>
+	vdev-&gt;v4l2_dev		= &amp;csi_dev-&gt;v4l2_dev;		<span class="hljs-comment">//绑定管家</span>
+	vdev-&gt;fops			= &amp;mx6s_csi_fops;			<span class="hljs-comment">//文件操作集</span>
+	vdev-&gt;ioctl_ops		= &amp;mx6s_csi_ioctl_ops;		<span class="hljs-comment">//ioctl回调表</span>
+	vdev-&gt;release		= video_device_release;		<span class="hljs-comment">//释放操作，kfree(vdev)</span>
+	vdev-&gt;lock			= &amp;csi_dev-&gt;lock;
+	vdev-&gt;queue = &amp;csi_dev-&gt;vb2_vidq;				<span class="hljs-comment">// 绑定数据缓冲队列</span>
+
+    <span class="hljs-comment">//双向绑定，可以通过csi_dev找到vdev，反之亦然</span>
+	csi_dev-&gt;vdev = vdev;		<span class="hljs-comment">//把video设备保存到CSI私有数据</span>
+	video_set_drvdata(csi_dev-&gt;vdev, csi_dev);	<span class="hljs-comment">//指定vdev-&gt;dev-&gt;driver_data = csi_dev</span>
+
+    <span class="hljs-comment">//注册视频设备/dev/videox,VFL_TYPE_GRABBER = 摄像头采集设备</span>
+	ret = video_register_device(csi_dev-&gt;vdev, VFL_TYPE_GRABBER, <span class="hljs-number">-1</span>);
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>) {
+		video_device_release(csi_dev-&gt;vdev);
+		mutex_unlock(&amp;csi_dev-&gt;lock);
+		<span class="hljs-keyword">goto</span> err_vdev;
+	}
+
+	ret = mx6sx_register_subdevs(csi_dev);		<span class="hljs-comment">//绑定csi与其结点下的sensor</span>
+	<span class="hljs-keyword">if</span> (ret &lt; <span class="hljs-number">0</span>)
+		<span class="hljs-keyword">goto</span> err_irq;
+
+	pm_runtime_enable(csi_dev-&gt;dev);		<span class="hljs-comment">//开启内核电源管理（低功耗/硬件开关）</span>
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+err_irq:
+	video_unregister_device(csi_dev-&gt;vdev);
+err_vdev:
+	v4l2_device_unregister(&amp;csi_dev-&gt;v4l2_dev);
+	<span class="hljs-keyword">return</span> ret;
+}
+
+</code></pre></figure><p>这里看几个重要函数：</p>
+<p>①、第14行 v4l2_device_register(dev, &amp;csi_dev-&gt;v4l2_dev)：这个是注册一个v4l2_dev逻辑父设备，用于内核管理系统下的所有视频资源</p>
+<p>②、第29行：vdev-&gt;fops = &amp;mx6s_csi_fops;这里指定了vdev中的v4l2_file_operations fops 为主机驱动的 file_operation。这样做有什么用呢？</p>
+<p>回忆video_register_device在注册video_device这个字符设备的时候指定了vdev-&gt;cdev-&gt;ops = &amp;v4l2_fops（这里的v4l2_fops是v4l2子系统定义的文件操作集file_operation）。我们在open(“/dev/videoN”)的时候应该是进入这个操作集里的open函数v4l2_open：</p>
+<figure class="code compact"><figcaption><span>C　28 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_open</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filp)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-type">int</span> ret = <span class="hljs-number">0</span>;
+    mutex_lock(&amp;videodev_lock);
+    <span class="hljs-comment">//检查vdev是否存在，原理是通过file找到inode再找到minor，最后通过minor再video_device数组中找到实例</span>
+	vdev = video_devdata(filp);
+    <span class="hljs-keyword">if</span> (vdev == <span class="hljs-literal">NULL</span> || !video_is_registered(vdev)) {
+		mutex_unlock(&amp;videodev_lock);
+		<span class="hljs-keyword">return</span> -ENODEV;
+	}
+	<span class="hljs-comment">//增加这个video的引用计数</span>
+	video_get(vdev);
+	mutex_unlock(&amp;videodev_lock);
+	<span class="hljs-keyword">if</span> (vdev-&gt;fops-&gt;open) {
+		<span class="hljs-keyword">if</span> (video_is_registered(vdev))
+			ret = vdev-&gt;fops-&gt;open(filp);	<span class="hljs-comment">//重点调用驱动自己的open函数</span>
+		<span class="hljs-keyword">else</span>
+			ret = -ENODEV;
+	}
+	<span class="hljs-keyword">if</span> (vdev-&gt;dev_debug &amp; V4L2_DEV_DEBUG_FOP)
+		printk(KERN_DEBUG <span class="hljs-string">&quot;%s: open (%d)\n&quot;</span>,
+			video_device_node_name(vdev), ret);
+	<span class="hljs-comment">/* 如果发生错误，则减少引用计数 */</span>
+	<span class="hljs-keyword">if</span> (ret)	
+		video_put(vdev);
+	<span class="hljs-keyword">return</span> ret;
+}
+</code></pre></figure><p>可以看到这个函数的主要作用是做一些安全检查和增加引用计数，这些操作对于任何的video_device的open都是需要的，所以v4l2子系统定义了一个公共的file_operation来完成这些重复操作，统一规范且减少设备驱动的工作量。</p>
+<p>后续的ret = vdev-&gt;fops-&gt;open(filp);会执行主机驱动具体的open函数，当然file_operation中的其他函数也是类似原理！</p>
+<p>③、第30行 vdev-&gt;ioctl_ops = &amp;mx6s_csi_ioctl_ops：将那些用来控制csi操作摄像头的函数关联给具体的/dev/videoN。</p>
+<p>④、第40行：注册一个video_device字符设备，如果失败通过video_device_release(csi_dev-&gt;vdev);也就是release来释放申请来的video_device结构体</p>
+<p>小结：</p>
+<figure class="code "><figcaption><span>TEXT　13 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code>内核启动
+  videodev_init()                     //分配设备号主设备号 81 + 创建类class video4linux
+       │
+驱动 probe（CSI / IPU）
+  video_device_alloc() + 填 fops(v4l2_file_operations) //kzalloc一个video_device + 填入驱动文件操作集
+  v4l2_device_register()			//注册v4l2_device管家
+  video_register_device()            //注册video_device字符设备，绑定cdev-&gt;file_operation = &amp;v4l2_fops
+  	__video_register_device()        
+  		cdev_add(81:minor) + device_register(&quot;videoN&quot;)
+  		udev 创建 /dev/videoN
+       │
+用户 open(&quot;/dev/videoN&quot;)
+  v4l2_open() → 驱动 vdev-&gt;fops-&gt;open
+</code></pre></figure><h2 id="s5">v4l2_subdev</h2>
+<p><code>v4l2_subdev</code> 是挂在 <code>v4l2_device</code> 下面的子设备如：传感器、isp芯片、也可能是抽象的（如 USB 设备里面的抽象拓扑结构）。subdev是在子设备驱动中注册的，v4l2通过subdev来配置和控制摄像头。一个 v4l2_device 可以管理多个v4l2_subdev。</p>
+<h3>结构体成员</h3>
+<figure class="code compact"><figcaption><span>C　45 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">//include/media/v4l2-subdev.h]</span>
+    <span class="hljs-meta">#<span class="hljs-keyword">define</span> V4L2_SUBDEV_FL_IS_I2C        (<span class="hljs-number">1U</span> &lt;&lt; <span class="hljs-number">0</span>)  <span class="hljs-comment">// 从设备是I2C设备</span></span>
+    <span class="hljs-meta">#<span class="hljs-keyword">define</span> V4L2_SUBDEV_FL_IS_SPI        (<span class="hljs-number">1U</span> &lt;&lt; <span class="hljs-number">1</span>)  <span class="hljs-comment">// 从设备是SPI设备</span></span>
+    <span class="hljs-meta">#<span class="hljs-keyword">define</span> V4L2_SUBDEV_FL_HAS_DEVNODE    (<span class="hljs-number">1U</span> &lt;&lt; <span class="hljs-number">2</span>)  <span class="hljs-comment">// 从设备需要设备节点</span></span>
+    <span class="hljs-meta">#<span class="hljs-keyword">define</span> V4L2_SUBDEV_FL_HAS_EVENTS    (<span class="hljs-number">1U</span> &lt;&lt; <span class="hljs-number">3</span>)  <span class="hljs-comment">// 从设备会产生事件</span></span>
+
+    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> {</span>
+    <span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)  <span class="hljs-comment">// 多媒体配置选项</span></span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">media_entity</span> <span class="hljs-title">entity</span>;</span>
+    <span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">list</span>;</span>  <span class="hljs-comment">// 链接到v4l2_device-&gt;subdevs链表</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">module</span> *<span class="hljs-title">owner</span>;</span>  <span class="hljs-comment">// 属于那个模块，一般指向i2c_lient驱动模块</span>
+        <span class="hljs-type">bool</span> owner_v4l2_dev;
+        <span class="hljs-comment">// 标志位，确定该设备属于那种设备（iic？），由V4L2_SUBDEV_FL_IS_XX宏确定</span>
+        u32 flags;
+        <span class="hljs-comment">// 指向主设备的v4l2_device结构体</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span>;</span>
+        <span class="hljs-comment">// v4l2子设备的操作函数集合</span>
+        <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_ops</span> *<span class="hljs-title">ops</span>;</span>
+        <span class="hljs-comment">//子设备内部生命周期操作集，只有v4l2框架会调用，驱动不使用</span>
+        <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_internal_ops</span> *<span class="hljs-title">internal_ops</span>;</span>
+        <span class="hljs-comment">// 从设备的控制接口</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_ctrl_handler</span> *<span class="hljs-title">ctrl_handler</span>;</span>
+        <span class="hljs-comment">// 从设备的名称，必须独一无二</span>
+        <span class="hljs-type">char</span> name[V4L2_SUBDEV_NAME_SIZE];
+        <span class="hljs-comment">// 从设备组的ID，由驱动定义，相似的从设备可以编为一组，</span>
+        u32 grp_id;
+        <span class="hljs-comment">// 从设备私有数据指针，一般指向i2c_client的设备结构体dev</span>
+        <span class="hljs-type">void</span> *dev_priv;
+        <span class="hljs-comment">// 主设备私有数据指针，一般指向v4l2_device嵌入的结构体</span>
+        <span class="hljs-type">void</span> *host_priv;
+        <span class="hljs-comment">// 指向video设备结构体</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">devnode</span>;</span>
+        <span class="hljs-comment">// 指向物理设备</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> *<span class="hljs-title">dev</span>;</span>
+        <span class="hljs-comment">// 将所有从设备连接到全局subdev_list链表或notifier-&gt;done链表</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">async_list</span>;</span>
+        <span class="hljs-comment">// 指向struct v4l2_async_subdev，用于异步事件</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_async_subdev</span> *<span class="hljs-title">asd</span>;</span>
+        <span class="hljs-comment">// 指向管家的notifier，用于主设备和从设备的异步关联</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_async_notifier</span> *<span class="hljs-title">notifier</span>;</span>
+        <span class="hljs-comment">/* common part of subdevice platform data */</span>
+        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_platform_data</span> *<span class="hljs-title">pdata</span>;</span>
+    };
+
+</code></pre></figure><p>①、struct list_head list将这个subdev结点链接到v4l2_devvice管家的subdevs链表中，一个管家可以管理多个subdev。</p>
+<p>②、struct module *owner = THIS_MODULE 作用是防止 subdev 仍在使用时，其驱动模块被卸载。</p>
+<p>③、ops分类函数表：</p>
+<figure class="code "><figcaption><span>C　7 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">//v4l2-subdev.h</span>
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_ops</span> {</span>
+	<span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_core_ops</span>	*<span class="hljs-title">core</span>;</span>   <span class="hljs-comment">/* 电源、复位、寄存器 */</span>
+	<span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_video_ops</span>	*<span class="hljs-title">video</span>;</span>  <span class="hljs-comment">/* 格式、开关流 */</span>
+	<span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_pad_ops</span>	*<span class="hljs-title">pad</span>;</span>    <span class="hljs-comment">/* 分辨率、帧率枚举 */</span>
+    <span class="hljs-comment">//...</span>
+};
+</code></pre></figure><p>这个函数表里存放着一系列用于控制摄像头的函数指针，函数指针由摄像头驱动自己填入。</p>
+<figure class="code "><figcaption><span>C　15 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">//ov5640.c</span>
+<span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_video_ops</span> <span class="hljs-title">ov5640_subdev_video_ops</span> =</span> {
+	.g_parm = ov5640_g_parm,
+	.s_parm = ov5640_s_parm,
+	.s_mbus_fmt	= ov5640_s_fmt,
+	.g_mbus_fmt	= ov5640_g_fmt,
+	.try_mbus_fmt	= ov5640_try_fmt,
+	.enum_mbus_fmt	= ov5640_enum_fmt,
+};
+<span class="hljs-comment">//...</span>
+<span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_ops</span> <span class="hljs-title">ov5640_subdev_ops</span> =</span> {
+	.core  = &amp;ov5640_subdev_core_ops,
+	.video = &amp;ov5640_subdev_video_ops,
+	.pad   = &amp;ov5640_subdev_pad_ops,
+};
+</code></pre></figure><p>sensor 支持什么就添加什么接口, 然后通过 v4l2_subdev_call 调用该接口. 驱动可以直接通过 v4l2_subdev_call 调用 subdev 支持的接口。</p>
+<p>④、const struct v4l2_subdev_internal_ops *internal_ops; 用于V4L2核心通知subdev生命周期事件</p>
+<figure class="code "><figcaption><span>C　19 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_internal_ops</span> {</span>
+
+    <span class="hljs-comment">/* 子设备注册到管家时调用 */</span>
+    <span class="hljs-type">int</span> (*registered)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd);
+
+    <span class="hljs-comment">/* 子设备从管家注销时调用 */</span>
+    <span class="hljs-type">void</span> (*unregistered)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd);
+
+    <span class="hljs-comment">/* 用户打开子设备节点时调用 */</span>
+    <span class="hljs-type">int</span> (*open)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd,
+                <span class="hljs-keyword">struct</span> v4l2_subdev_fh *fh);
+
+    <span class="hljs-comment">/* 用户关闭子设备节点时调用 */</span>
+    <span class="hljs-type">int</span> (*close)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd,
+                 <span class="hljs-keyword">struct</span> v4l2_subdev_fh *fh);
+
+    <span class="hljs-comment">/* 子设备注销且最后一个用户引用释放后调用 */</span>
+    <span class="hljs-type">void</span> (*release)(<span class="hljs-keyword">struct</span> v4l2_subdev *sd);
+};
+</code></pre></figure><p>⑤、void *dev_priv; 保存 subdev 对应的底层设备私有指针,iic设备通常指向struce i2c_client,设置和读取：</p>
+<figure class="code "><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code>v4l2_set_subdevdata(sd, client);
+client = v4l2_get_subdevdata(sd);
+</code></pre></figure><p>⑥、void *host_priv; 保存主机/桥接驱动专门为这个 subdev 准备的数据</p>
+<figure class="code "><figcaption><span>C　2 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code>v4l2_set_subdev_hostdata(sd, data);
+data = v4l2_get_subdev_hostdata(sd);
+</code></pre></figure><p>⑦、struct list_head async_list; 用于subdev异步匹配</p>
+<p>⑧、struct v4l2_async_notifier *notifier;用于异步匹配</p>
+<h3>相关函数</h3>
+<h4>v4l2_subdev_init</h4>
+<ul>
+<li>普通subdev的初始化：</li>
+</ul>
+<figure class="code "><figcaption><span>C　16 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_subdev_init</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd, <span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> v4l2_subdev_ops *ops)</span>
+{
+	INIT_LIST_HEAD(&amp;sd-&gt;list);
+	BUG_ON(!ops);
+	sd-&gt;ops = ops;		<span class="hljs-comment">//指定操作设备的回调函数</span>
+	sd-&gt;v4l2_dev = <span class="hljs-literal">NULL</span>;
+	sd-&gt;flags = <span class="hljs-number">0</span>;
+	sd-&gt;name[<span class="hljs-number">0</span>] = <span class="hljs-string">&#x27;\0&#x27;</span>;
+	sd-&gt;grp_id = <span class="hljs-number">0</span>;
+	sd-&gt;dev_priv = <span class="hljs-literal">NULL</span>;
+	sd-&gt;host_priv = <span class="hljs-literal">NULL</span>;
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+	sd-&gt;entity.name = sd-&gt;name;
+	sd-&gt;entity.type = MEDIA_ENT_T_V4L2_SUBDEV;
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+}
+</code></pre></figure><p>主要是对v4l2_subdev这个结构体进行初始化，<strong>指定了操作设备的函数指针</strong>。</p>
+<ul>
+<li>iic类型子设备的初始化</li>
+</ul>
+<figure class="code "><figcaption><span>C　16 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_i2c_subdev_init</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd, <span class="hljs-keyword">struct</span> i2c_client *client,
+		<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> v4l2_subdev_ops *ops)</span>
+{
+	v4l2_subdev_init(sd, ops);		<span class="hljs-comment">//初始化结构体和绑定ops</span>
+	sd-&gt;flags |= V4L2_SUBDEV_FL_IS_I2C;		<span class="hljs-comment">//子设备是iic类型</span>
+	sd-&gt;owner = client-&gt;dev.driver-&gt;owner;	<span class="hljs-comment">//和iic子设备绑定的一样</span>
+	sd-&gt;dev = &amp;client-&gt;dev;
+	<span class="hljs-comment">//subdev和i2c_client互相绑定</span>
+	v4l2_set_subdevdata(sd, client);	<span class="hljs-comment">//subdev-&gt;dev_priv = i2c_client</span>
+	i2c_set_clientdata(client, sd);		<span class="hljs-comment">//指定i2c_client-&gt;driver_data = subdev;</span>
+	<span class="hljs-comment">//初始化subdev名字 驱动名 + 总线id + 子设备地址</span>
+	<span class="hljs-built_in">snprintf</span>(sd-&gt;name, <span class="hljs-keyword">sizeof</span>(sd-&gt;name), <span class="hljs-string">&quot;%s %d-%04x&quot;</span>,
+		client-&gt;dev.driver-&gt;name, i2c_adapter_id(client-&gt;adapter),
+		client-&gt;addr);
+}
+EXPORT_SYMBOL_GPL(v4l2_i2c_subdev_init);
+</code></pre></figure><h4>v4l2_device_register_subdev</h4>
+<figure class="code compact"><figcaption><span>C　63 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_device_register_subdev</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev,
+				<span class="hljs-keyword">struct</span> v4l2_subdev *sd)</span>
+{
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">media_entity</span> *<span class="hljs-title">entity</span> =</span> &amp;sd-&gt;entity;
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+	<span class="hljs-type">int</span> err;
+<span class="hljs-comment">//保证管家是注册过的，然后subdev是初始化过的，name不能为空</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev == <span class="hljs-literal">NULL</span> || sd == <span class="hljs-literal">NULL</span> || !sd-&gt;name[<span class="hljs-number">0</span>])	
+		<span class="hljs-keyword">return</span> -EINVAL;
+	WARN_ON(sd-&gt;v4l2_dev != <span class="hljs-literal">NULL</span>);	<span class="hljs-comment">//保证sd不能已经属于其他v4l2_device</span>
+<span class="hljs-comment">//①</span>
+    <span class="hljs-comment">//v4l2_dev-&gt;dev 检查管家是否有真实的父设备device</span>
+    <span class="hljs-comment">//v4l2_dev-&gt;dev-&gt;driver 设备是否匹配驱动</span>
+    <span class="hljs-comment">//v4l2_dev-&gt;dev-&gt;driver-&gt;owner管家所在平台驱动的.ko</span>
+    <span class="hljs-comment">//sd-&gt;owner子设备所属的 .ko</span>
+    <span class="hljs-comment">//sd-&gt;owner == v4l2_dev-&gt;dev-&gt;driver-&gt;owner;判断该驱动和外部模块是否同属于一个驱动.ko，如果不是需要增加subdev驱动模块的引用计数，不能随便remod</span>
+	sd-&gt;owner_v4l2_dev = v4l2_dev-&gt;dev &amp;&amp; v4l2_dev-&gt;dev-&gt;driver &amp;&amp;
+		sd-&gt;owner == v4l2_dev-&gt;dev-&gt;driver-&gt;owner;	
+	
+	<span class="hljs-comment">//子设备和管家是同一个驱动注册的，那么不用增加子设备的引用计数。如果不是则需要通过try_module_get增加子设备驱动模块的引用计数。卸载驱动时不能随便卸载。</span>
+	<span class="hljs-keyword">if</span> (!sd-&gt;owner_v4l2_dev &amp;&amp; !try_module_get(sd-&gt;owner))
+		<span class="hljs-keyword">return</span> -ENODEV;
+
+	sd-&gt;v4l2_dev = v4l2_dev;
+    <span class="hljs-comment">//子设备的内部回调（不是用户ops），如果注册了register那么调用，简单驱动一般不实现</span>
+	<span class="hljs-keyword">if</span> (sd-&gt;internal_ops &amp;&amp; sd-&gt;internal_ops-&gt;registered) {
+		err = sd-&gt;internal_ops-&gt;registered(sd);
+		<span class="hljs-keyword">if</span> (err)
+			<span class="hljs-keyword">goto</span> error_module;
+	}
+
+	<span class="hljs-comment">/* This just returns 0 if either of the two args is NULL */</span>
+	err = v4l2_ctrl_add_handler(v4l2_dev-&gt;ctrl_handler, sd-&gt;ctrl_handler, <span class="hljs-literal">NULL</span>);	<span class="hljs-comment">//ctrl控件注册</span>
+	<span class="hljs-keyword">if</span> (err)
+		<span class="hljs-keyword">goto</span> error_unregister;
+
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+	<span class="hljs-comment">/* Register the entity. */</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev-&gt;mdev) {
+		err = media_device_register_entity(v4l2_dev-&gt;mdev, entity);
+		<span class="hljs-keyword">if</span> (err &lt; <span class="hljs-number">0</span>)
+			<span class="hljs-keyword">goto</span> error_unregister;
+	}
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+
+	spin_lock(&amp;v4l2_dev-&gt;lock);
+	list_add_tail(&amp;sd-&gt;list, &amp;v4l2_dev-&gt;subdevs);	<span class="hljs-comment">//将子设备挂入管家的链表</span>
+	spin_unlock(&amp;v4l2_dev-&gt;lock);
+
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+
+error_unregister:
+	<span class="hljs-keyword">if</span> (sd-&gt;internal_ops &amp;&amp; sd-&gt;internal_ops-&gt;unregistered)
+		sd-&gt;internal_ops-&gt;unregistered(sd);
+error_module:
+	<span class="hljs-keyword">if</span> (!sd-&gt;owner_v4l2_dev)
+		module_put(sd-&gt;owner);
+	sd-&gt;v4l2_dev = <span class="hljs-literal">NULL</span>;
+	<span class="hljs-keyword">return</span> err;
+}
+EXPORT_SYMBOL_GPL(v4l2_device_register_subdev);
+
+</code></pre></figure><p>这个函数的主要作用就是将已经初始化好的子设备v4l2_subdev挂到已经存在的管家下面，将子设备和管家双向绑定。一般是注册v4l2_device的驱动调用这个函数来绑定子设备。</p>
+<p>注意：①处12~23行：这里需要判断一下注册v4l2_subdev的驱动和注册管家v4l2_device的驱动是否同属于一个。如果是同一个驱动那么驱动在卸载（rmmode）的时候会将管家和子设备结构体一起释放。<strong>我们需要注意的是管家和子设备在不同驱动中注册的情况，以imx6ull为例，管家是在csi驱动里面注册的，子设备是在sensor驱动中注册的。那么这两个结构体所属的驱动模块也不一样sd-&gt;owner == v4l2_dev-&gt;dev-&gt;driver-&gt;owner;对于这种情况需要增加子设备所在驱动的引用计数。因为管家正持有该驱动中的v4l2_subdev，如果子设备卸载了，同时释放了v4l2_subdev，那么管家在调用sd和ops的时候会访问到野指针。所以一般的情况是需要先卸载子设备所在驱动，然后再卸载管家所在驱动！</strong></p>
+<h4>v4l2_device_register_subdev_nodes</h4>
+<p>用于给子设备实例化一个/dev/v4l2-subdevX 结点给用户空间使用。</p>
+<figure class="code compact"><figcaption><span>C　49 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">int</span> <span class="hljs-title function_">v4l2_device_register_subdev_nodes</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span>;</span>
+	<span class="hljs-type">int</span> err;
+
+	<span class="hljs-comment">/* Register a device node for every subdev marked with the
+	 * V4L2_SUBDEV_FL_HAS_DEVNODE flag.
+	 */</span>
+    <span class="hljs-comment">//在使用v4l2_device_register_subdev注册完之后，对于有flag标记V4L2_SUBDEV_FL_HAS_DEVNODE的子设备，会单</span>
+    <span class="hljs-comment">//独为其注册一个用户空间可以访问的接口video_device</span>
+	list_for_each_entry(sd, &amp;v4l2_dev-&gt;subdevs, list) {
+		<span class="hljs-keyword">if</span> (!(sd-&gt;flags &amp; V4L2_SUBDEV_FL_HAS_DEVNODE))
+			<span class="hljs-keyword">continue</span>;
+
+		vdev = kzalloc(<span class="hljs-keyword">sizeof</span>(*vdev), GFP_KERNEL);
+		<span class="hljs-keyword">if</span> (!vdev) {
+			err = -ENOMEM;
+			<span class="hljs-keyword">goto</span> clean_up;
+		}
+
+		video_set_drvdata(vdev, sd);		<span class="hljs-comment">//绑定子设备</span>
+		strlcpy(vdev-&gt;name, sd-&gt;name, <span class="hljs-keyword">sizeof</span>(vdev-&gt;name));	<span class="hljs-comment">//于子设备同名</span>
+		vdev-&gt;v4l2_dev = v4l2_dev;
+		vdev-&gt;fops = &amp;v4l2_subdev_fops;		<span class="hljs-comment">//直接回调子设备的函数操作集</span>
+		vdev-&gt;release = v4l2_device_release_subdev_node;
+		vdev-&gt;ctrl_handler = sd-&gt;ctrl_handler;
+		err = __video_register_device(vdev, VFL_TYPE_SUBDEV, <span class="hljs-number">-1</span>, <span class="hljs-number">1</span>, sd-&gt;owner);
+		<span class="hljs-keyword">if</span> (err &lt; <span class="hljs-number">0</span>) {
+			kfree(vdev);
+			<span class="hljs-keyword">goto</span> clean_up;
+		}
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+		sd-&gt;entity.info.dev.major = VIDEO_MAJOR;
+		sd-&gt;entity.info.dev.minor = vdev-&gt;minor;
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+		sd-&gt;devnode = vdev;
+	}
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+
+clean_up:
+	list_for_each_entry(sd, &amp;v4l2_dev-&gt;subdevs, list) {
+		<span class="hljs-keyword">if</span> (!sd-&gt;devnode)
+			<span class="hljs-keyword">break</span>;
+		video_unregister_device(sd-&gt;de vnode);
+	}
+
+	<span class="hljs-keyword">return</span> err;
+}
+</code></pre></figure><p>这里我们需要注意：/dev/videoX和/dev/v4l2-subdevX的区别</p>
+<ul>
+<li>/dev/videoX：注册的video_device的类型是 VFL_TYPE_GRABBER 其用途一般是跟内存里面的帧打交道的，回忆之前他的ops回调接入的是v4l2子系统的ops，应用可以通过这个接口来申请内核内存，出入队获取帧数据，应用开这个节点是为了拿到图像。</li>
+<li>/dev/v4l2-subdevX：子设备控制口，类型是 <code>VFL_TYPE_SUBDEV</code>，可以看到它的回调ops直接接入的是子设备的函数操作集。通常用于应用配管道里某一级硬件（sensor、CSI、ISP），没有 buffer 队列。</li>
+</ul>
+<h4>v4l2_device_unregister_subdev</h4>
+<figure class="code compact"><figcaption><span>C　29 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-type">void</span> <span class="hljs-title function_">v4l2_device_unregister_subdev</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span>;</span>
+
+	<span class="hljs-comment">/* return if it isn&#x27;t registered */</span>
+	<span class="hljs-keyword">if</span> (sd == <span class="hljs-literal">NULL</span> || sd-&gt;v4l2_dev == <span class="hljs-literal">NULL</span>)
+		<span class="hljs-keyword">return</span>;
+
+	v4l2_dev = sd-&gt;v4l2_dev;		<span class="hljs-comment">//找到管家</span>
+	spin_lock(&amp;v4l2_dev-&gt;lock);		<span class="hljs-comment">//加锁</span>
+	list_del(&amp;sd-&gt;list);		<span class="hljs-comment">//断开结点</span>
+	spin_unlock(&amp;v4l2_dev-&gt;lock);
+
+	<span class="hljs-keyword">if</span> (sd-&gt;internal_ops &amp;&amp; sd-&gt;internal_ops-&gt;unregistered)	<span class="hljs-comment">//与registered对应</span>
+		sd-&gt;internal_ops-&gt;unregistered(sd);
+	sd-&gt;v4l2_dev = <span class="hljs-literal">NULL</span>;
+
+<span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_MEDIA_CONTROLLER)</span>
+	<span class="hljs-keyword">if</span> (v4l2_dev-&gt;mdev) {
+		media_entity_remove_links(&amp;sd-&gt;entity);
+		media_device_unregister_entity(&amp;sd-&gt;entity);
+	}
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+	video_unregister_device(sd-&gt;devnode);	<span class="hljs-comment">//用于注销/dev/v4l2-subdevX,如果没有返回null</span>
+	<span class="hljs-keyword">if</span> (!sd-&gt;owner_v4l2_dev)	<span class="hljs-comment">//子设备和管家不属于同一个驱动时，减小子设备所在驱动引用计数，保证其正常释放</span>
+		module_put(sd-&gt;owner);
+}
+EXPORT_SYMBOL_GPL(v4l2_device_unregister_subdev);
+
+</code></pre></figure><p>函数的主要功能就是：把已经挂在管家上的子设备拆下来。</p>
+<h2 id="s6">简单实现一个注册驱动</h2>
+<p>这里写两个简单的驱动案例来巩固一下刚刚所学。</p>
+<p><img src="V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.assets/image-20261229201951430.png" alt="image-20261229201951430" loading="lazy"></p>
+<p>模拟两个摄像头数据经过ISP处理之后输出，ISP内部通过MUX多路选择器来控制当前采用哪一类摄像头数据</p>
+<h3>摄像头驱动</h3>
+<p>virtual_camera.h</p>
+<figure class="code "><figcaption><span>C　18 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">/* SPDX-License-Identifier: GPL-2.0 */</span>
+<span class="hljs-meta">#<span class="hljs-keyword">ifndef</span> VIRTUAL_CAMERA_H</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> VIRTUAL_CAMERA_H</span>
+
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/mutex.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-subdev.h&gt;</span></span>
+
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> {</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> <span class="hljs-title">sd</span>;</span>
+	<span class="hljs-type">const</span> <span class="hljs-type">char</span> *name;
+};
+
+<span class="hljs-comment">/* 两颗 Sensor 和 ISP 共用，保护注册、解绑和开关流。 */</span>
+<span class="hljs-keyword">extern</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mutex</span> <span class="hljs-title">virtual_camera_lock</span>;</span>
+<span class="hljs-keyword">extern</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> <span class="hljs-title">sensor_a</span>;</span>
+<span class="hljs-keyword">extern</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> <span class="hljs-title">sensor_b</span>;</span>
+
+<span class="hljs-meta">#<span class="hljs-keyword">endif</span></span>
+</code></pre></figure><p>virtual_camera.c</p>
+<figure class="code compact"><figcaption><span>C　124 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">// SPDX-License-Identifier: GPL-2.0</span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/i2c.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/module.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/of_device.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-common.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-device.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;virtual_camera.h&quot;</span></span>
+
+DEFINE_MUTEX(virtual_camera_lock);
+EXPORT_SYMBOL_GPL(virtual_camera_lock);
+
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> <span class="hljs-title">sensor_a</span> =</span> { .name = <span class="hljs-string">&quot;sensor_A&quot;</span> };
+EXPORT_SYMBOL_GPL(sensor_a);
+
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> <span class="hljs-title">sensor_b</span> =</span> { .name = <span class="hljs-string">&quot;sensor_B&quot;</span> };
+EXPORT_SYMBOL_GPL(sensor_b);
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">sensor_s_stream</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd, <span class="hljs-type">int</span> on)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">i2c_client</span> *<span class="hljs-title">client</span> =</span> v4l2_get_subdevdata(sd);	<span class="hljs-comment">//在v4l2_i2c_subdev_init函数中将subdev和client绑定到一起了</span>
+
+	printk(<span class="hljs-string">&quot;%s: %s (i2c-%d 0x%02x) stream %s\n&quot;</span>,
+	       __func__, sd-&gt;name, client-&gt;adapter-&gt;nr, client-&gt;addr,
+	       on ? <span class="hljs-string">&quot;on&quot;</span> : <span class="hljs-string">&quot;off&quot;</span>);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_video_ops</span> <span class="hljs-title">sensor_video_ops</span> =</span> {
+	.s_stream = sensor_s_stream,
+};
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_ops</span> <span class="hljs-title">sensor_ops</span> =</span> {
+	.video = &amp;sensor_video_ops,
+};
+
+
+<span class="hljs-comment">//子设备挂到管家的子设备链表时调用</span>
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">sensor_registered</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd)</span>
+{
+	v4l2_info(sd, <span class="hljs-string">&quot;registered with %s\n&quot;</span>, sd-&gt;v4l2_dev-&gt;name);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+
+<span class="hljs-comment">//子设备在管家的子设备链表上移除时调用</span>
+<span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">sensor_unregistered</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_subdev *sd)</span>
+{
+	v4l2_info(sd, <span class="hljs-string">&quot;unregistered from %s\n&quot;</span>, sd-&gt;v4l2_dev-&gt;name);
+}
+
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_internal_ops</span> <span class="hljs-title">sensor_internal_ops</span> =</span> {
+	.registered = sensor_registered,
+	.unregistered = sensor_unregistered,
+};
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">sensor_probe</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> i2c_client *client)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">virtual_sensor</span> *<span class="hljs-title">sensor</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span>;</span>
+
+	sensor = (<span class="hljs-keyword">struct</span> virtual_sensor *)of_device_get_match_data(&amp;client-&gt;dev);
+	<span class="hljs-keyword">if</span> (!sensor)
+		<span class="hljs-keyword">return</span> -ENODEV;
+	sd = &amp;sensor-&gt;sd;
+
+	mutex_lock(&amp;virtual_camera_lock);
+	<span class="hljs-keyword">if</span> (sd-&gt;dev || sd-&gt;devnode) {
+		mutex_unlock(&amp;virtual_camera_lock);
+		<span class="hljs-keyword">return</span> -EBUSY;
+	}
+
+	<span class="hljs-comment">//初始化subdev结构体：绑定sensors ops/internal_ops，client和subdev</span>
+	v4l2_i2c_subdev_init(sd, client, &amp;sensor_ops);
+	sd-&gt;internal_ops = &amp;sensor_internal_ops;
+	
+	<span class="hljs-comment">//设置此标志位，内核后续会为subdev创建/dev/v4l-subdev设备结点</span>
+	sd-&gt;flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
+	strscpy(sd-&gt;name, sensor-&gt;name, <span class="hljs-keyword">sizeof</span>(sd-&gt;name));
+	mutex_unlock(&amp;virtual_camera_lock);
+
+	dev_info(&amp;client-&gt;dev, <span class="hljs-string">&quot;probed %s, client=%s\n&quot;</span>,
+		 sd-&gt;name, dev_name(&amp;client-&gt;dev));
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">sensor_remove</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> i2c_client *client)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span> =</span> i2c_get_clientdata(client);
+
+	<span class="hljs-keyword">if</span> (!sd)
+		<span class="hljs-keyword">return</span>;
+
+	mutex_lock(&amp;virtual_camera_lock);
+	<span class="hljs-keyword">if</span> (sd-&gt;v4l2_dev)
+		v4l2_device_unregister_subdev(sd);
+	v4l2_set_subdevdata(sd, <span class="hljs-literal">NULL</span>);
+	i2c_set_clientdata(client, <span class="hljs-literal">NULL</span>);
+	sd-&gt;dev = <span class="hljs-literal">NULL</span>;
+	mutex_unlock(&amp;virtual_camera_lock);
+	dev_info(&amp;client-&gt;dev, <span class="hljs-string">&quot;%s I2C removed\n&quot;</span>, sd-&gt;name);
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">of_device_id</span> <span class="hljs-title">sensor_of_match</span>[] =</span> {
+	{ .compatible = <span class="hljs-string">&quot;virtual,sensor-a&quot;</span>, .data = &amp;sensor_a },
+	{ .compatible = <span class="hljs-string">&quot;virtual,sensor-b&quot;</span>, .data = &amp;sensor_b },
+	{ }
+};
+MODULE_DEVICE_TABLE(of, sensor_of_match);
+
+<span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">i2c_driver</span> <span class="hljs-title">sensor_i2c_driver</span> =</span> {
+	.driver = {
+		.name = <span class="hljs-string">&quot;virtual-sensor&quot;</span>,
+		.of_match_table = sensor_of_match,
+	},
+	.probe_new = sensor_probe,
+	.remove = sensor_remove,
+};
+
+
+module_i2c_driver(sensor_i2c_driver);
+MODULE_LICENSE(<span class="hljs-string">&quot;GPL&quot;</span>);
+MODULE_AUTHOR(<span class="hljs-string">&quot;wuyiqiang&quot;</span>);
+MODULE_DESCRIPTION(<span class="hljs-string">&quot;Virtual I2C camera sensors A and B&quot;</span>);
+
+</code></pre></figure><h3>ISP驱动</h3>
+<figure class="code compact"><figcaption><span>C　243 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">// SPDX-License-Identifier: GPL-2.0</span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/module.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/mutex.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/of.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/platform_device.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/slab.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-device.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-dev.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-fh.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;media/v4l2-ioctl.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;virtual_camera.h&quot;</span></span>
+
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">simple_isp</span> {</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> <span class="hljs-title">v4l2_dev</span>;</span>	
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sensor</span>[2];</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> <span class="hljs-title">isp_sd</span>;</span>	    <span class="hljs-comment">/* ISP 内部图像处理模块 */</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>	  
+	<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> active_input;	<span class="hljs-comment">/* 模拟 ISP 的 MUX 寄存器，默认 0 */</span>
+	<span class="hljs-type">bool</span> streaming;			<span class="hljs-comment">/* 当前是否已经开流 */</span>
+};
+
+<span class="hljs-comment">/* 保留操作表，后续再填充 ISP 的 s_stream、输入切换和 VB2 回调。 */</span>
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev_ops</span> <span class="hljs-title">isp_subdev_ops</span> =</span> {
+};
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_v4l2_s_input</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">void</span> *fh, <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> input)</span>
+{
+	<span class="hljs-comment">//通过/dev/videoX来找到对应设备的 device-&gt;drvdata</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">simple_isp</span> *<span class="hljs-title">isp</span> =</span> video_drvdata(file);
+
+	<span class="hljs-keyword">if</span> (input &gt;= ARRAY_SIZE(isp-&gt;sensor))
+		<span class="hljs-keyword">return</span> -EINVAL;
+	<span class="hljs-keyword">if</span> (isp-&gt;streaming &amp;&amp; input != isp-&gt;active_input)
+		<span class="hljs-keyword">return</span> -EBUSY;
+
+	isp-&gt;active_input = input;
+	v4l2_info(&amp;isp-&gt;v4l2_dev, <span class="hljs-string">&quot;MUX input %u: %s\n&quot;</span>, input, isp-&gt;sensor[input]-&gt;name);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+
+<span class="hljs-comment">/* MUX 直接选择一颗 Sensor，开关流只调用它的 s_stream。 */</span>
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_set_stream</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> simple_isp *isp, <span class="hljs-type">bool</span> on)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span> =</span> isp-&gt;sensor[isp-&gt;active_input];
+	<span class="hljs-type">int</span> ret;
+
+	<span class="hljs-comment">/* 单独解绑 Sensor 后，不能再调用它的 I2C 回调。 */</span>
+	<span class="hljs-keyword">if</span> (sd-&gt;v4l2_dev != &amp;isp-&gt;v4l2_dev) {
+		isp-&gt;streaming = <span class="hljs-literal">false</span>;
+		<span class="hljs-keyword">return</span> on ? -ENODEV : <span class="hljs-number">0</span>;
+	}
+	<span class="hljs-keyword">if</span> (isp-&gt;streaming == on)
+		<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+
+	ret = v4l2_subdev_call(sd, video, s_stream, on);
+	<span class="hljs-keyword">if</span> (!ret)
+		isp-&gt;streaming = on;
+	<span class="hljs-keyword">return</span> ret;
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_v4l2_streamon</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">void</span> *fh, <span class="hljs-keyword">enum</span> v4l2_buf_type type)</span>
+{
+	<span class="hljs-keyword">if</span> (type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		<span class="hljs-keyword">return</span> -EINVAL;
+
+	<span class="hljs-keyword">return</span> isp_set_stream(video_drvdata(file), <span class="hljs-literal">true</span>);
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_v4l2_streamoff</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">void</span> *fh, <span class="hljs-keyword">enum</span> v4l2_buf_type type)</span>
+{
+	<span class="hljs-keyword">if</span> (type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		<span class="hljs-keyword">return</span> -EINVAL;
+
+	<span class="hljs-keyword">return</span> isp_set_stream(video_drvdata(file), <span class="hljs-literal">false</span>);
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_ioctl_ops</span> <span class="hljs-title">isp_v4l2_ioctl_ops</span> =</span> {
+	.vidioc_s_input = isp_v4l2_s_input,
+	.vidioc_streamon = isp_v4l2_streamon,
+	.vidioc_streamoff = isp_v4l2_streamoff,
+};
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_close</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file)</span>
+{
+	<span class="hljs-comment">/* 最后一个打开 /dev/videoX 的用户关闭时自动关流。 */</span>
+	mutex_lock(&amp;virtual_camera_lock);
+	<span class="hljs-keyword">if</span> (v4l2_fh_is_singular_file(file))
+		isp_set_stream(video_drvdata(file), <span class="hljs-literal">false</span>);
+	v4l2_fh_release(file);
+	mutex_unlock(&amp;virtual_camera_lock);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_file_operations</span> <span class="hljs-title">isp_fops</span> =</span> {
+	.owner = THIS_MODULE,
+	.open = v4l2_fh_open,
+	.unlocked_ioctl = video_ioctl2,	<span class="hljs-comment">//这里需要指定为子系统的ioctl，后续内核会通过回调表进一步调用到isp_v4l2_ioctl_ops</span>
+	.release = isp_close,
+};
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_attach_sensor</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> simple_isp *isp, <span class="hljs-keyword">struct</span> virtual_sensor *sensor,
+			     <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> input)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span> =</span> &amp;sensor-&gt;sd;
+	<span class="hljs-type">int</span> ret;
+
+	<span class="hljs-comment">/* 模块已加载时，Sensor 的 I2C probe 仍可能尚未完成。 */</span>
+	<span class="hljs-keyword">if</span> (!sd-&gt;dev)
+		<span class="hljs-keyword">return</span> -EPROBE_DEFER;
+	<span class="hljs-keyword">if</span> (sd-&gt;v4l2_dev || sd-&gt;devnode)
+		<span class="hljs-keyword">return</span> -EBUSY;
+
+	ret = v4l2_device_register_subdev(&amp;isp-&gt;v4l2_dev, sd);
+	<span class="hljs-keyword">if</span> (!ret)
+		isp-&gt;sensor[input] = sd;
+	<span class="hljs-keyword">return</span> ret;
+}
+
+<span class="hljs-comment">/* 最后一个视频节点释放后，管家的最后一次 put 才会释放 isp。 */</span>
+<span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">isp_release</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> v4l2_device *v4l2_dev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">simple_isp</span> *<span class="hljs-title">isp</span> =</span> container_of(v4l2_dev, <span class="hljs-keyword">struct</span> simple_isp, v4l2_dev);
+
+	kfree(isp);
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">isp_probe</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> platform_device *pdev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">simple_isp</span> *<span class="hljs-title">isp</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_subdev</span> *<span class="hljs-title">sd</span>;</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">video_device</span> *<span class="hljs-title">vdev</span>;</span>
+	<span class="hljs-type">int</span> ret;
+
+	isp = kzalloc(<span class="hljs-keyword">sizeof</span>(*isp), GFP_KERNEL);
+	<span class="hljs-keyword">if</span> (!isp)
+		<span class="hljs-keyword">return</span> -ENOMEM;
+
+	strscpy(isp-&gt;v4l2_dev.name, <span class="hljs-string">&quot;isp v4l2_dev&quot;</span>, <span class="hljs-keyword">sizeof</span>(isp-&gt;v4l2_dev.name));    <span class="hljs-comment">//给v4l2_dev命名</span>
+    isp-&gt;v4l2_dev.release = isp_release;                                        <span class="hljs-comment">//v4l2_dev的引用计数为0时调用</span>
+
+	<span class="hljs-comment">//注册一个v4l2_device，且绑定pdev-&gt;dev.driver_data = v4l2_dev</span>
+	ret = v4l2_device_register(&amp;pdev-&gt;dev, &amp;isp-&gt;v4l2_dev);
+	<span class="hljs-keyword">if</span> (ret) {
+		kfree(isp);
+		<span class="hljs-keyword">return</span> ret;
+	}
+
+	<span class="hljs-comment">/* 注册、遍历子设备链表期间，防止两颗 Sensor 独立解绑。 */</span>
+	mutex_lock(&amp;virtual_camera_lock);
+
+    <span class="hljs-comment">//注册三个subdev</span>
+	ret = isp_attach_sensor(isp, &amp;sensor_a, <span class="hljs-number">0</span>);
+	<span class="hljs-keyword">if</span> (ret)
+		<span class="hljs-keyword">goto</span> err_v4l2;
+	ret = isp_attach_sensor(isp, &amp;sensor_b, <span class="hljs-number">1</span>);
+	<span class="hljs-keyword">if</span> (ret)
+		<span class="hljs-keyword">goto</span> err_v4l2;
+
+	<span class="hljs-comment">/* ISP Core 也作为 subdev 注册到同一个管家。 */</span>
+	sd = &amp;isp-&gt;isp_sd;
+	v4l2_subdev_init(sd, &amp;isp_subdev_ops);
+	sd-&gt;owner = THIS_MODULE;
+	sd-&gt;dev = &amp;pdev-&gt;dev;
+	strscpy(sd-&gt;name, <span class="hljs-string">&quot;ISP Core&quot;</span>, <span class="hljs-keyword">sizeof</span>(sd-&gt;name));
+	ret = v4l2_device_register_subdev(&amp;isp-&gt;v4l2_dev, sd);
+	<span class="hljs-keyword">if</span> (ret)
+		<span class="hljs-keyword">goto</span> err_v4l2;
+
+    <span class="hljs-comment">//当所有的subdev成功注册之后，遍历链表，对于设置了V4L2_SUBDEV_FL_HAS_DEVNODE的subdev创建/dev/v4l-subdevX结点</span>
+	ret = v4l2_device_register_subdev_nodes(&amp;isp-&gt;v4l2_dev);
+	<span class="hljs-keyword">if</span> (ret)
+		<span class="hljs-keyword">goto</span> err_v4l2;
+
+	vdev = video_device_alloc();
+	<span class="hljs-keyword">if</span> (!vdev) {
+		ret = -ENOMEM;
+		<span class="hljs-keyword">goto</span> err_v4l2;
+	}
+
+	strscpy(vdev-&gt;name, <span class="hljs-string">&quot;Simple Virtual Camera&quot;</span>, <span class="hljs-keyword">sizeof</span>(vdev-&gt;name));
+	vdev-&gt;v4l2_dev = &amp;isp-&gt;v4l2_dev;            <span class="hljs-comment">//必须填充</span>
+	vdev-&gt;fops = &amp;isp_fops;
+	vdev-&gt;ioctl_ops = &amp;isp_v4l2_ioctl_ops;
+	vdev-&gt;device_caps = V4L2_CAP_VIDEO_CAPTURE;
+	vdev-&gt;lock = &amp;virtual_camera_lock;	<span class="hljs-comment">/* video_ioctl2 自动给 ioctl 回调加锁 */</span>
+	vdev-&gt;release = video_device_release;       <span class="hljs-comment">//必须填充，内核函数会调用kfree(vdev)</span>
+
+	isp-&gt;vdev = vdev;
+	video_set_drvdata(vdev, isp);	<span class="hljs-comment">/* vdev-&gt;dev 的 drvdata 指向 isp */</span>
+
+	ret = video_register_device(vdev, VFL_TYPE_VIDEO, <span class="hljs-number">-1</span>);
+	<span class="hljs-keyword">if</span> (ret) {
+		video_device_release(vdev);
+		<span class="hljs-keyword">goto</span> err_v4l2;
+	}
+	dev_info(&amp;pdev-&gt;dev, <span class="hljs-string">&quot;%s / %s -&gt; ISP Core -&gt; /dev/%s\n&quot;</span>,
+		 isp-&gt;sensor[<span class="hljs-number">0</span>]-&gt;name, isp-&gt;sensor[<span class="hljs-number">1</span>]-&gt;name,
+		 video_device_node_name(vdev));
+	mutex_unlock(&amp;virtual_camera_lock);
+	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+
+err_v4l2:
+	v4l2_device_unregister(&amp;isp-&gt;v4l2_dev);
+	mutex_unlock(&amp;virtual_camera_lock);
+	v4l2_device_put(&amp;isp-&gt;v4l2_dev);
+	<span class="hljs-keyword">return</span> ret;
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">isp_remove</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> platform_device *pdev)</span>
+{
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">v4l2_device</span> *<span class="hljs-title">v4l2_dev</span> =</span> platform_get_drvdata(pdev);
+    <span class="hljs-comment">//struct v4l2_device* v4l2_dev = dev_get_drvdata(&amp;pdev-&gt;dev);						//从device的drvdata中获取v4l2_device</span>
+	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">simple_isp</span> *<span class="hljs-title">isp</span> =</span> container_of(v4l2_dev, <span class="hljs-keyword">struct</span> simple_isp, v4l2_dev);
+
+	video_unregister_device(isp-&gt;vdev);
+	mutex_lock(&amp;virtual_camera_lock);
+	isp_set_stream(isp, <span class="hljs-literal">false</span>);
+	<span class="hljs-comment">/* 6.1 内核的注销函数遍历所有 subdev，保留由设备树创建的 I2C client。 */</span>
+	v4l2_device_unregister(v4l2_dev);
+	mutex_unlock(&amp;virtual_camera_lock);
+	v4l2_device_put(v4l2_dev);              <span class="hljs-comment">//释放初始化时的引用计数，最终引用计数为0调用v4l2_dev.release，释放isp这个大结构体</span>
+}
+
+<span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">of_device_id</span> <span class="hljs-title">isp_of_match</span>[] =</span> {
+	{ .compatible = <span class="hljs-string">&quot;simple,virtual-isp&quot;</span> },
+	{ }
+};
+MODULE_DEVICE_TABLE(of, isp_of_match);
+
+<span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">platform_driver</span> <span class="hljs-title">isp_driver</span> =</span> {
+	.probe = isp_probe,
+	.remove_new = isp_remove,
+	.driver = {
+		.name = <span class="hljs-string">&quot;virtual-isp&quot;</span>,
+		.of_match_table = isp_of_match,
+	},
+};
+
+module_platform_driver(isp_driver);
+MODULE_LICENSE(<span class="hljs-string">&quot;GPL&quot;</span>);
+MODULE_AUTHOR(<span class="hljs-string">&quot;wuyiqiang&quot;</span>);
+MODULE_DESCRIPTION(<span class="hljs-string">&quot;Synchronous dual I2C sensor and virtual ISP MUX&quot;</span>);
+
+</code></pre></figure><h3>设备树</h3>
+<p>virtual-camera.dtso</p>
+<figure class="code compact"><figcaption><span>C　26 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="hljs-comment">// SPDX-License-Identifier: GPL-2.0</span>
+/dts-v1/;
+/plugin/;
+
+<span class="hljs-comment">/* 使用现有 I2C4 控制器，只创建设备实例，不访问真实 Sensor 寄存器。 */</span>
+&amp;i2c4 {
+	<span class="hljs-meta">#address-cells = &lt;1&gt;;</span>
+	<span class="hljs-meta">#size-cells = &lt;0&gt;;</span>
+
+	sensor@<span class="hljs-number">30</span> {
+		compatible = <span class="hljs-string">&quot;virtual,sensor-a&quot;</span>;
+		reg = &lt;<span class="hljs-number">0x30</span>&gt;;
+	};
+
+	sensor@<span class="hljs-number">31</span> {
+		compatible = <span class="hljs-string">&quot;virtual,sensor-b&quot;</span>;
+		reg = &lt;<span class="hljs-number">0x31</span>&gt;;
+	};
+};
+
+&amp;{/} {
+	virtual-isp {
+		compatible = <span class="hljs-string">&quot;simple,virtual-isp&quot;</span>;
+	};
+};
+
+</code></pre></figure><h3>测试</h3>
+<p>1、分别加载两个驱动，因为这边没有实现异步注册，所以需要先加载sensor.ko再加载isp.ko；因为v4l2_device_register_subdev必须保证subdev结构体已经初始化好了。</p>
+<p>2、必须先卸载子设备驱动，之前提到了注册v4l2_device的那个驱动在绑定subdev时会增加子设备驱动模块的引用计数，为了避免子设备驱动卸载之后释放subdev结构体导致v4l2_device访问到野指针，所以需要先卸载子设备驱动，这里也验证了。</p>
+<p><img src="V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.assets/image-20261229195958609.png" alt="image-20261229195958609" loading="lazy"></p>
+<p>2、查看对应设备节点的名字</p>
+<p>我们创建了一个video_device和两个v4l2-subdev；二者同属于video_device类型节点，所以都在同一个类下面</p>
+<p><img src="V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.assets/image-20261229200955685.png" alt="image-20261229200955685" loading="lazy"></p>
+<p>同时在/dev目录下也会有对应的设备节点</p>
+</div>
+<div class="next"><span></span><a href="../../c/V4L2/p-02%20%E7%94%A8%20VIDIOC_QUERYCAP%20%E8%AF%86%E5%88%AB%E9%87%87%E9%9B%86%E8%8A%82%E7%82%B9.html"><small>下一篇 →</small>用 VIDIOC_QUERYCAP 识别采集节点</a></div><a class="back" href="index.html">返回 V4L2 专栏</a>
+</article>
+<aside class="toc"><details open><summary>本文目录</summary><a href="#s1">概述</a><a href="#s2">v4l2_device</a><a href="#s3">video_device</a><a href="#s4">注册具体案例</a><a href="#s5">v4l2_subdev</a><a href="#s6">简单实现一个注册驱动</a></details>
+<details open><summary>V4L2 专栏</summary><a class="current" href="../../c/V4L2/p-V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.html">01　V4L2 中三大结构体</a><a class="" href="../../c/V4L2/p-02%20%E7%94%A8%20VIDIOC_QUERYCAP%20%E8%AF%86%E5%88%AB%E9%87%87%E9%9B%86%E8%8A%82%E7%82%B9.html">02　用 VIDIOC_QUERYCAP 识别采集节点</a><a class="" href="../../c/V4L2/p-03%20%E4%B8%80%E5%B8%A7%E5%9B%BE%E5%83%8F%E5%A6%82%E4%BD%95%E8%BF%9B%E5%87%BA%E7%BC%93%E5%86%B2%E9%98%9F%E5%88%97.html">03　一帧图像如何进出缓冲队列</a></details></aside>
+</div></div></main>
+<footer class="wrap"><span>© 驱动手记</span><a href="#top">回到顶部 ↑</a></footer>
+<dialog id="search"><div class="input"><svg class="icon search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.5 16.5 5 5"/></svg><input type="search" placeholder="输入文章标题、专栏或关键词" aria-label="搜索内容"><button aria-label="关闭搜索"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><div class="results"><a href="../../c/V4L2/p-V4L2%20%E4%B8%AD%E4%B8%89%E5%A4%A7%E7%BB%93%E6%9E%84%E4%BD%93.html" data-text="v4l2 中三大结构体 v4l2 视频采集 对照 i.mx6ull 和 rk3576 的采集链路，理解 v4l2_device、video_device 与 v4l2_subdev 的分工。 概述 v4l2_device video_device 注册具体案例 v4l2_subdev 简单实现一个注册驱动"><span class="type blue">V4L2</span><span>V4L2 中三大结构体</span></a><a href="../../c/DRM/p-01%20%E4%BB%8E%20Framebuffer%20%E5%88%B0%E5%B1%8F%E5%B9%95%E7%9A%84%E6%98%BE%E7%A4%BA%E7%AE%A1%E7%BA%BF.html" data-text="从 framebuffer 到屏幕的显示管线 drm 图形显示 沿着 plane、crtc、encoder 和 connector 找到图像送往屏幕的路径。 从一张桌面图像出发 哪个对象决定输出 只移动光标时"><span class="type purple">DRM</span><span>从 Framebuffer 到屏幕的显示管线</span></a><a href="../../c/I2C/p-01%20%E8%AF%BB%E6%87%82%E4%B8%80%E6%AC%A1%20I2C%20%E5%AF%84%E5%AD%98%E5%99%A8%E8%AF%BB%E5%8F%96.html" data-text="读懂一次 i2c 寄存器读取 i2c 总线通信 用一次先写后读的组合传输，区分设备地址和寄存器地址。 例子中的两个地址 观察重复起始条件 如何对照波形"><span class="type teal">I2C</span><span>读懂一次 I2C 寄存器读取</span></a><a href="../../c/%E8%AE%BE%E5%A4%87%E6%A0%91/p-01%20%E8%AE%BE%E5%A4%87%E6%A0%91%E9%87%8C%E7%9A%84%20reg%20%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9C%89%E6%97%B6%E5%8F%AA%E5%86%99%E4%B8%80%E4%B8%AA%E6%95%B0.html" data-text="设备树里的 reg 为什么有时只写一个数 设备树 硬件描述 从父节点的地址和长度单元，读懂不同总线下的 reg 属性。 先看父节点 同样的地址，不同的表示 阅读顺序"><span class="type orange">设备树</span><span>设备树里的 reg 为什么有时只写一个数</span></a><a href="../../c/V4L2/p-02%20%E7%94%A8%20VIDIOC_QUERYCAP%20%E8%AF%86%E5%88%AB%E9%87%87%E9%9B%86%E8%8A%82%E7%82%B9.html" data-text="用 vidioc_querycap 识别采集节点 v4l2 视频采集 打开视频设备后，怎样判断当前节点能否采集图像？ 先确认打开的是哪个节点 选择正确的能力字段 下一步查什么"><span class="type blue">V4L2</span><span>用 VIDIOC_QUERYCAP 识别采集节点</span></a><a href="../../c/DRM/p-02%20%E4%B8%80%E6%AC%A1%E5%8E%9F%E5%AD%90%E6%8F%90%E4%BA%A4%E8%A6%81%E6%A3%80%E6%9F%A5%E4%BB%80%E4%B9%88.html" data-text="一次原子提交要检查什么 drm 图形显示 用双图层共享缩放器的例子，理解状态检查和硬件更新的先后关系。 从单个图层到整套状态 检查资源冲突 用一个变量缩小范围"><span class="type purple">DRM</span><span>一次原子提交要检查什么</span></a><a href="../../c/V4L2/p-03%20%E4%B8%80%E5%B8%A7%E5%9B%BE%E5%83%8F%E5%A6%82%E4%BD%95%E8%BF%9B%E5%87%BA%E7%BC%93%E5%86%B2%E9%98%9F%E5%88%97.html" data-text="一帧图像如何进出缓冲队列 v4l2 视频采集 从 qbuf 到 dqbuf，追踪一个 mmap 缓冲区的使用权。 先给设备空缓冲区 追踪编号为 2 的缓冲区 为什么画面会停住"><span class="type blue">V4L2</span><span>一帧图像如何进出缓冲队列</span></a><a href="../../c/I2C/p-02%20%E5%9C%A8%20sysfs%20%E4%B8%AD%E5%AE%9A%E4%BD%8D%20I2C%20%E8%AE%BE%E5%A4%87.html" data-text="在 sysfs 中定位 i2c 设备 i2c 总线通信 从 7-0030 读出逻辑总线号和设备地址，沿着复用器寻找上游。 先拆开设备名 沿着链接向上查 遇到复用器"><span class="type teal">I2C</span><span>在 sysfs 中定位 I2C 设备</span></a><a href="../../c/%E8%AE%BE%E5%A4%87%E6%A0%91/p-02%20%E4%BB%8E%20compatible%20%E7%9C%8B%E8%AE%BE%E5%A4%87%E5%8C%B9%E9%85%8D.html" data-text="从 compatible 看设备匹配 设备树 硬件描述 如何阅读从具体型号到兼容型号排列的字符串列表。 一组有顺序的名字 阅读驱动时如何使用 匹配之后"><span class="type orange">设备树</span><span>从 compatible 看设备匹配</span></a><p hidden>没有找到相关文章，请换个关键词。</p></div></dialog>
+<dialog id="light"><button aria-label="关闭大图"><svg class="icon close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><img alt="插图原图"></dialog>
+</body></html>
