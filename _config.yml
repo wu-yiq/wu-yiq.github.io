@@ -1,9 +1,0 @@
-# 改好引号内的文字后，提交到发布分支即可更新博客。
-title: "我的个人博客"
-author: "知止不殆"
-description: "学习记录"
-
-lang: zh-CN
-markdown: kramdown
-permalink: /posts/:year-:month-:day-:title/
-exclude: [README.md]
