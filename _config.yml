@@ -1,7 +1,7 @@
 # 改好引号内的文字后，提交到发布分支即可更新博客。
-title: "山间手记"
-author: "小林"
-description: "记录编程、阅读和周末走过的山路。"
+title: "我的个人博客"
+author: "知止不殆"
+description: "学习记录"
 
 lang: zh-CN
 markdown: kramdown
