@@ -1,0 +1,9 @@
+---
+layout: default
+---
+<article class="reading">
+  <a class="back" href="{{ '/' | relative_url }}">← 全部文章</a>
+  <h1>{{ page.title | escape }}</h1>
+  <p class="meta"><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: "%Y 年 %m 月 %d 日" }}</time>{% if page.topic %} · {{ page.topic | escape }}{% endif %}</p>
+  <div class="prose">{{ content }}</div>
+</article>
