@@ -52,7 +52,19 @@ body:has(.home){background:var(--canvas)}
 }
 .journal-box+.journal-box{margin-top:22px}
 .journal-box h2{font-size:20px;font-weight:650;letter-spacing:.03em}
+.list-position{font:400 13px/1.4 "Segoe UI",sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:normal;vertical-align:2px;margin-left:12px}
 .journal-box .lines{margin-top:15px}
+.journal-box .scroll-list{
+  position:relative;max-height:clamp(166px,34vh,221px);overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;scrollbar-color:var(--muted) transparent;
+}
+.scroll-list[tabindex]{overscroll-behavior-y:contain}
+.scroll-list:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.scroll-list .line:focus-visible{outline-offset:-2px}
+.scroll-list .line span{min-width:0;line-height:26px}
+.scroll-list[tabindex] .line{padding-right:12px}
+.scroll-list::-webkit-scrollbar{width:6px}
+.scroll-list::-webkit-scrollbar-thumb{background:var(--muted);border-radius:5px}
 .journal-box .line{font-size:16px;padding:14px 0;gap:18px}
 .journal-box .line:last-child{border-bottom:none}
 .home .heading a{color:var(--accent)}
@@ -91,7 +103,17 @@ footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted);paddin
 .byline h1{font-size:clamp(29px,3.2vw,40px);line-height:1.4}
 .byline>div{gap:15px;margin-top:16px}
 .prose{font-size:17px;line-height:1.95}
-.prose p,.prose li{margin:1em 0}
+.prose p{margin:1em 0}
+.prose li{margin:.45em 0;padding-left:.15em}
+.prose li>p{margin:.45em 0}
+.prose :is(li,blockquote)>:first-child{margin-top:0}
+.prose :is(li,blockquote)>:last-child{margin-bottom:0}
+.prose :is(ul,ol) :is(ul,ol){margin:.35em 0}
+.prose :is(p,li,td,th){line-break:auto;word-break:normal;overflow-wrap:anywhere}
+.prose .note-line{display:inline-block;vertical-align:top;width:100%;padding-left:1.55em;text-indent:-1.55em}
+.prose .note-line.bullet{padding-left:1.3em;text-indent:-.9em}
+.prose strong{font-weight:700}
+.prose p:empty{display:none}
 .prose :is(h1,h2,h3,h4,h5,h6){margin:1.65em 0 .6em;font-weight:650;line-height:1.5;text-wrap:pretty}
 .prose :is(h1,h2){font-size:25px}
 .prose h3{font-size:21px}
@@ -102,8 +124,10 @@ footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted);paddin
 .prose a,.back{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .prose ul,.prose ol{padding-left:1.6em}
 .prose blockquote{margin:1em 0;border-left:3px solid var(--accent);padding-left:18px;color:var(--soft)}
-.prose table{border-collapse:collapse;display:block;overflow:auto}
-.prose td,.prose th{border:1px solid var(--line);padding:8px}
+.prose table{border-collapse:collapse;display:block;max-width:100%;overflow-x:auto;margin:1.35em 0;font-size:.94em;line-height:1.7}
+.prose td,.prose th{border:1px solid var(--line);padding:10px 14px;min-width:7em;text-align:left;vertical-align:top}
+.prose th{background:var(--subtle);font-weight:650}
+.prose :is(td,th) code{white-space:nowrap}
 code{font: .92em/1.65 var(--mono);background:var(--subtle);padding:.16em .3em;border-radius:4px}
 .code{border-radius:11px;overflow:hidden;background:#141f35;margin:22px 0}
 .code figcaption{background:#1e2b47;color:#cad5eb;padding:9px 16px;gap:17px;font-size:13px}
@@ -155,6 +179,9 @@ input{min-width:0;flex:1;outline:none;cursor:text}
  .toc details+details{margin:0}
  .crumb{padding:19px 0}
  .prose{font-size:16px}.prose h2{font-size:22px}
+ .prose table{font-size:14px;line-height:1.65}
+ .prose td,.prose th{padding:8px;min-width:5em;overflow-wrap:normal}
+ .prose :is(td,th):last-child{min-width:10em}
 }
 @media(max-width:600px){
  .top{position:relative}html{scroll-padding-top:16px}
@@ -167,6 +194,9 @@ input{min-width:0;flex:1;outline:none;cursor:text}
  .journal-box+.journal-box{margin-top:16px}
  .journal-box h2{font-size:18px}
  .journal-box .lines{margin-top:12px}
+ .journal-box .scroll-list{max-height:clamp(154px,30svh,205px)}
+ .scroll-list .line span{line-height:24px}
+ .scroll-list[tabindex] .line{padding-right:7px}
  .journal-box .line{padding:13px 0;font-size:15px;gap:8px}
  .lines{margin-top:12px}
  .line{font-size:16px;gap:12px;padding:16px 0}

@@ -1,5 +1,33 @@
 (()=>{
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+// Only overflowed lists need a keyboard stop and independent wheel scrolling.
+for(const list of all('.scroll-list')){
+  const rows=list.getElementsByClassName('line');
+  const position=document.createElement('small');
+  position.className='list-position';
+  position.setAttribute('aria-hidden','true');
+  document.getElementById(list.getAttribute('aria-labelledby')).append(position);
+  const showRange=()=>{
+    if(position.hidden||!rows.length)return;
+    const top=list.scrollTop,bottom=top+list.clientHeight;
+    const middle=row=>row.offsetTop+row.offsetHeight/2;
+    let first=0,last=rows.length-1;
+    while(first<last&&middle(rows[first])<top)first++;
+    while(last>first&&middle(rows[last])>bottom)last--;
+    position.textContent=(first+1)+(first===last?'':'–'+(last+1))+' / '+rows.length;
+  };
+  const update=()=>{
+    const overflow=list.scrollHeight>list.clientHeight+1;
+    if(overflow)list.tabIndex=0;else list.removeAttribute('tabindex');
+    position.hidden=!overflow;
+    showRange();
+  };
+  update();
+  list.addEventListener('scroll',showRange,{passive:true});
+  if('ResizeObserver' in window)new ResizeObserver(update).observe(list);
+  else window.addEventListener('resize',update);
+  document.fonts?.ready.then(update);
+}
 const drop=$('.drop'), opener=$('.open-cols'),menu=$('#menu');
 function expand(value){opener.setAttribute('aria-expanded',String(value));menu.hidden=!value}
 opener.onclick=()=>expand(menu.hidden);

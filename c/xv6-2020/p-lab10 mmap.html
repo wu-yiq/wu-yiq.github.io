@@ -30,8 +30,8 @@
 <p>②、mmap可以实现进程间的通信（IPC）：mmap对于传入MAP_SHARED标志的进程，如果他们映射了一个文件的同一个区域那么对于每一个调用mmap的进程，系统会把这一块文件区域映射到了同一块物理内存，所有进程就共享了这一块物理内存（只是这块物理内存对应不同进程的虚拟地址不同），所有进程对这块内存的读写操作是共享的，进而实现进程间的快速通信。（这一块实验没有要求实现）</p>
 <p>③、延迟加载/按需加载（惰性分配）：映射大文件的时候数据不会立马加载而是通过缺页异常，在访问时加载，对资源的消耗更加友好。</p>
 <p>（2）、官网说明</p>
-<p>mmap 和 munmap 系统调用允许 UNIX 程序对其地址空间进行详细控制。**它们可以用于在进程之间共享内存、将文件映射到进程的地址空间中，以及用于用户级缺页处理机制，**比如在课堂上讨论的垃圾回收算法。
-在这个实验中，你将为 xv6 添加 mmap 和 munmap，重点是实现内存映射文件功能。
+<p>mmap 和 munmap 系统调用允许 UNIX 程序对其地址空间进行详细控制。<strong>它们可以用于在进程之间共享内存、将文件映射到进程的地址空间中，以及用于用户级缺页处理机制，</strong>比如在课堂上讨论的垃圾回收算法。<br>
+在这个实验中，你将为 xv6 添加 mmap 和 munmap，重点是实现内存映射文件功能。<br>
 mmap 可以有很多种使用方式，但这个实验只需要支持与文件内存映射相关的一小部分功能：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> *<span class="hljs-title function_">mmap</span><span class="hljs-params">(<span class="hljs-type">void</span> *addr, <span class="hljs-type">size_t</span> length, <span class="hljs-type">int</span> prot, <span class="hljs-type">int</span> flags, <span class="hljs-type">int</span> fd, <span class="hljs-type">off_t</span> offset)</span>;</span></span>
 </code></pre></figure><p>• 你可以假设 addr 总是为 0，表示应由内核决定映射文件的虚拟地址。mmap 返回这个地址，或者在失败时返回 0xffffffffffffffff。</p>

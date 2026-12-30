@@ -48,11 +48,11 @@ const home=()=>frame({page:'home',body:`
 <div class="wrap home">
   <section id="columns" class="journal-box" aria-labelledby="column-title">
     <h2 id="column-title">专栏索引</h2>
-    <div class="lines">${cols.map(c=>`<a href="${link(c)}" class="line column-link"><span>${esc(c.title)}</span><small>${c.posts.length} 篇</small></a>`).join('')}</div>
+    <div class="lines scroll-list" role="group" aria-labelledby="column-title">${cols.map(c=>`<a href="${link(c)}" class="line column-link"><span>${esc(c.title)}</span><small>${c.posts.length} 篇</small></a>`).join('')}</div>
   </section>
   <section class="recent journal-box" aria-labelledby="recent-title">
     <div class="heading"><h2 id="recent-title">最近发表</h2><a href="archive.html">全部文章</a></div>
-    <div class="lines">${posts.slice(0,6).map(row).join('')||'<p class="empty">还没有文章。</p>'}</div>
+    <div class="lines scroll-list" role="group" aria-labelledby="recent-title">${posts.map(row).join('')||'<p class="empty">还没有文章。</p>'}</div>
   </section>
 </div>`});
 const archive=()=>frame({page:'archive',title:'文章归档',body:`<div class="wrap narrow archive">

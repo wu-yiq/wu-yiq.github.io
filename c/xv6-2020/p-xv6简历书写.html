@@ -24,11 +24,11 @@
 <header class="byline"><h1>xv6简历书写</h1>
 <div><a href="index.html">xv6 2020</a><time datetime="2026-12-30">2026.12.30</time></div></header>
 <div class="prose"><p>基于RISC-V架构的xv6内核扩展与优化</p>
-<p>**项目背景：**基于MIT 6.S081课程，对xv6教学操作系统进行深度定制和功能扩展，实现了一个功能完整的现代操作系统内核。</p>
+<p><strong>项目背景：</strong>基于MIT 6.S081课程，对xv6教学操作系统进行深度定制和功能扩展，实现了一个功能完整的现代操作系统内核。</p>
 <p><strong>主要技术贡献：</strong></p>
 <ul>
 <li>
-<p>新增若干系统调用：如**<code>trace</code><strong>实现追踪指定系统调用，</strong><code>sysinfo</code><strong>查看系统剩余内存和正在运行的进程数量，</strong><code>alarm</code>**为用户态提供定时任务接口。</p>
+<p>新增若干系统调用：如<strong><code>trace</code></strong>实现追踪指定系统调用，<strong><code>sysinfo</code></strong>查看系统剩余内存和正在运行的进程数量，<strong><code>alarm</code></strong>为用户态提供定时任务接口。</p>
 </li>
 <li>
 <p>修改页表设计：新增进程专属内核页表，是用户态和内核态共享信息，减小copyout/copyin开销</p>

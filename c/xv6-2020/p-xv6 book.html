@@ -727,14 +727,14 @@
 <ul>
 <li>
 <p>scheduler()干了什么？</p>
-<p>1、userinit 把 initcode 进程设为 RUNNABLE；
-2、调度器遍历到该进程，acquire(&amp;p-&gt;lock) 加锁；
-3、改状态为 RUNNING，调用 swtch(&amp;c-&gt;context, &amp;p-&gt;context)；
-4、swtch 恢复 initcode 进程的内核上下文，跳转到 trapret 函数；
-5、trapret 执行 sret 指令，切换到用户态，执行 initcode；
-6、initcode 执行 exec(&quot;/init&quot;) 系统调用，陷入内核；
-7、内核处理完 exec 后，将 /init 进程设为 RUNNABLE；
-8、swtch 切回调度器，调度器释放锁，继续循环 —— 下次会选中 /init 进程执行。</p>
+<p><span class="note-line">1、userinit 把 initcode 进程设为 RUNNABLE；</span><br>
+<span class="note-line">2、调度器遍历到该进程，acquire(&amp;p-&gt;lock) 加锁；</span><br>
+<span class="note-line">3、改状态为 RUNNING，调用 swtch(&amp;c-&gt;context, &amp;p-&gt;context)；</span><br>
+<span class="note-line">4、swtch 恢复 initcode 进程的内核上下文，跳转到 trapret 函数；</span><br>
+<span class="note-line">5、trapret 执行 sret 指令，切换到用户态，执行 initcode；</span><br>
+<span class="note-line">6、initcode 执行 exec(&quot;/init&quot;) 系统调用，陷入内核；</span><br>
+<span class="note-line">7、内核处理完 exec 后，将 /init 进程设为 RUNNABLE；</span><br>
+<span class="note-line">8、swtch 切回调度器，调度器释放锁，继续循环 —— 下次会选中 /init 进程执行。</span></p>
 <p><strong>注意：在switch之前进程还没调度，在switch结束的时候也就意味着这个进程调度已经结束了，scheduler要开始下一个进程调度了</strong></p>
 </li>
 <li>
@@ -1122,7 +1122,7 @@
 <p>对于xv6，它在内核里为自己维护了一个内核页表，这个内核页表存放在内核空间，所有进程在进行系统调用的时候mmu会使用这个页表，这个页表只有内核空间虚拟地址的映射，属于所有进程共享的。对于每个进程而言，他们各自维护着一个自己的页表，当系统运行在用户空间时mmu会使用这张页表，这张页表里只有用户的空间虚拟地址的映射。内核空间映射的是内核页表的高地址部分，用户空间映射的是用户页表的低地址部分，所以我们在内核空间的时候想要读取用户空间的数据，如果我们直接读取页表的低地址部分，系统会显示页表未映射，因为我们使用的是内核页表，这张页表的低地址部分压根没有映射过，所以copyin的操作是在内核空间通过walk函数遍历页表来得到用户空间的虚拟地址所对应的物理地址，再把物理地址上的数据拷贝到内核空间，及其麻烦！！！</p>
 <h1 id="s14">5、陷入</h1>
 <p>当系统发生系统调用、设备中断、异常时，cpu会暂停手头正在执行的指令，去执行处理这些事件的特殊代码。我们把这些事件统称为trap。trap可以来自用户空间，也可以来自内核空间，还可以是定时器中断。对于这三种不同的trap，xv6有三种处理方式。</p>
-<h2 id="s15"><span class="section-no">4.1</span> RISK-V的trap机制</h2>
+<h2 id="s15"><span class="section-no">5.1</span> RISK-V的trap机制</h2>
 <ul>
 <li>几个重要寄存器</li>
 </ul>
@@ -1131,7 +1131,7 @@
 <p>3、scause：RISK-V在这里存放一个数字，用来描述trap的原因</p>
 <p>4、sscratch：内核在这里放置了一个值，这个值会方便 trap 恢复/储存用户上下文</p>
 <p>sscratch：存放的是当前进程陷阱帧的虚拟地址TRAPFRAME（用户空间的虚拟地址）</p>
-<p>5、sstatus：sstatus 中的 <strong>SIE 位控制设备中断是否被启用</strong>，如果内核清除 SIE，RISCV 将推迟设备中断，直到内核设置 SIE。<strong>SPP 位表示 trap 是来自用户模式还是监督者模式</strong>，并控制 **sret **返回到什么模式。</p>
+<p>5、sstatus：sstatus 中的 <strong>SIE 位控制设备中断是否被启用</strong>，如果内核清除 SIE，RISCV 将推迟设备中断，直到内核设置 SIE。<strong>SPP 位表示 trap 是来自用户模式还是监督者模式</strong>，并控制 <strong>sret </strong>返回到什么模式。</p>
 <ul>
 <li>RISK-V的trap机制（定时器中断除外）：</li>
 </ul>
@@ -1145,8 +1145,8 @@
 <p>8、执行新的pc</p>
 <p>注意：这里必须保证pc切换到内核空间。因为内核代码是安全稳定的，如果pc停留在用户程序，这个时候恶意程序取得了监督态的权限（内核态）那么他可以修改satp寄存器的值，可以使它指向一个映射所有物理地址的页表，那样恶意程序可以直接访问所有物理内存了。</p>
 <p>注意，CPU 不会切换到内核页表，不会切换到内核中的栈，也不会保存 pc 以外的任何 寄存器。内核软件必须执行这些任务</p>
-<h2 id="s16"><span class="section-no">4.2</span> 用户空间的陷入</h2>
-<h3 id="s-4-2-1"><span class="section-no">4.2.1</span> trampoline和TRAPFRAME的映射分析</h3>
+<h2 id="s16"><span class="section-no">5.2</span> 用户空间的陷入</h2>
+<h3 id="s-4-2-1"><span class="section-no">5.2.1</span> trampoline和TRAPFRAME的映射分析</h3>
 <ul>
 <li>首先xv6在创建内核页表的时候会为trampoline.S这一段程序分配4KB物理内存，并且将虚拟地址TRAMPOLINE（高地址）映射到这块物理空间上。其次内核在创建进程的时候对于进程的用户页表也会这么映射，在用户页表里面将虚拟地址TRAMPOLINE映射到同一块物理地址。</li>
 </ul>
@@ -1161,10 +1161,10 @@
 </ul>
 <p>注意：区分跳板函数trampoline，和陷阱帧trapframe。</p>
 <p>问题：在用户页表里设置了pte为rwu那不是用户也可以读取了吗，这样陷阱帧里面内核的东西不是都给人知道了？</p>
-<p>​	首先：为什么要设置U，这个u是为了在用户态执行trampoline.S的时候可以访问到陷阱帧的内容，trampoline.S这个程序是可以信任的，而非是让用户程序来访问。</p>
-<p>​	其次：这个映射的TRAPFRAME这个虚拟地址只有内核知道，用户程序是不知道的。并且这个虚拟地址在高地址上，用户程序寻址不到这里。</p>
-<p>​	最后：即使给你寻址到了，读取到了内核页表地址等等相关信息，但是此时还在用户态权限不够你执行一些违规操作。</p>
-<h3 id="s-4-2-2"><span class="section-no">4.2.2</span> RISK-V的ecall/sret指令干了什么</h3>
+<p>　　首先：为什么要设置U，这个u是为了在用户态执行trampoline.S的时候可以访问到陷阱帧的内容，trampoline.S这个程序是可以信任的，而非是让用户程序来访问。</p>
+<p>　　其次：这个映射的TRAPFRAME这个虚拟地址只有内核知道，用户程序是不知道的。并且这个虚拟地址在高地址上，用户程序寻址不到这里。</p>
+<p>　　最后：即使给你寻址到了，读取到了内核页表地址等等相关信息，但是此时还在用户态权限不够你执行一些违规操作。</p>
+<h3 id="s-4-2-2"><span class="section-no">5.2.2</span> RISK-V的ecall/sret指令干了什么</h3>
 <ul>
 <li>ecall：进内核</li>
 </ul>
@@ -1178,7 +1178,7 @@
 <p>1、读取寄存器里的ssp，将cpu特权级恢复为原来的状态</p>
 <p>2、恢复程序计数器：将cpu的pc指针指向sepc寄存器的值</p>
 <p>3、恢复 SIE: sret 会将 sstatus.SPIE位的值复制到 sstatus.SIE位。</p>
-<h3 id="s-4-2-3"><span class="section-no">4.2.3</span> 陷入内核和返回用户空间</h3>
+<h3 id="s-4-2-3"><span class="section-no">5.2.3</span> 陷入内核和返回用户空间</h3>
 <ul>
 <li>整体流程：用户程序触发trap → cpu查看stvec去执行uservec → uservec进行现场保护跳转usertrap → usertrap执行对应的陷阱处理程序 → usertrapret为userret恢复现场做准备 → userret恢复现场并跳转回用户空间 → 用户程序继续运行</li>
 </ul>
@@ -1385,14 +1385,14 @@
 <span class="source-row" data-line="27"><span class="source-text">  <span class="hljs-comment">//注意a0寄存器存放第一个参数TRAPFRAME，a1寄存器存放第二个参数satp</span></span></span>
 <span class="source-row" data-line="28"><span class="source-text">}</span></span>
 </code></pre></figure><ul>
-<li>uservec：它可以使用a0寄存器，他先交换a0和sscratch寄存器（sscratch存放陷阱帧的虚拟地址），通过a0来访问陷阱帧；接着将用户空间下的各个寄存器的值存储到陷阱帧里面去（现场保护因为usertrap()在执行的时候会使用这些寄存器，它们的值会被覆盖）；然后再把栈指针sp切换指向内核栈，并且刷新内核页表到TLB（这个时候程序跳转到内核空间运行），最后跳转到**usertrap()（kernel/trap.c）**函数执行内核态trap处理逻辑。</li>
+<li>uservec：它可以使用a0寄存器，他先交换a0和sscratch寄存器（sscratch存放陷阱帧的虚拟地址），通过a0来访问陷阱帧；接着将用户空间下的各个寄存器的值存储到陷阱帧里面去（现场保护因为usertrap()在执行的时候会使用这些寄存器，它们的值会被覆盖）；然后再把栈指针sp切换指向内核栈，并且刷新内核页表到TLB（这个时候程序跳转到内核空间运行），最后跳转到<strong>usertrap()（kernel/trap.c）</strong>函数执行内核态trap处理逻辑。</li>
 <li>usertrap：主要做的就是判断trap是来自用户模式还是内核模式，如果是来自用户模式设置stvec为内“核模式陷入处理函数”入口地址并判断是什么类型的trap，执行相应的措施。（比如系统调用执行对应的调用函数，如果是其他恶意trap则给出预警，并杀死进程。）最后调用usertrapret准备恢复现场返回用户态。</li>
 <li>usertrapret：重新写入陷阱帧的前40字节数据，设置sstatus寄存器的SSP、SIE、SPIE，写sepc寄存器为后续sret返回用户态做准备，并且将用户页表写入satp寄存器；调用trampoline.s中的userret程序</li>
 <li>userret：刷新TLB（程序返回到用户空间运行）将陷阱帧里面保存的寄存器状态重新恢复到寄存器，执行sret指令返回到用户封装的系统调用函数里去</li>
 </ul>
 <p>注意：刷新TLB只能trampoline.S来干，如果用户程序或者内核程序干了这个那么会导致虚拟地址解析出错。还有这里并没有对sstatus寄存器进行保存，按理来说每个进程都需要将sstatus寄存器保存到陷阱帧里面，方便下一次陷入。这里不保存是因为硬件以及对status中几个重要的标志位提供了一套完善的保护和恢复机制（比如ecall关闭中断，usertrapret重置sie，spie，sret开中断）无需软件干预。</p>
 <p>注意：在usertrap中需要将sepc写入陷阱帧是因为可能在usertrap过程中触发定时器中断cpu循环调度其他进程会导致sepc被覆盖</p>
-<h2 id="s17"><span class="section-no">4.3</span> 内核空间的陷入</h2>
+<h2 id="s17"><span class="section-no">5.3</span> 内核空间的陷入</h2>
 <ul>
 <li>流程：</li>
 </ul>
@@ -1541,15 +1541,15 @@
 <span class="source-row" data-line="26"><span class="source-text">  w_sepc(sepc);</span></span>
 <span class="source-row" data-line="27"><span class="source-text">  w_sstatus(sstatus);</span></span>
 <span class="source-row" data-line="28"><span class="source-text">}</span></span>
-</code></pre></figure><h2 id="s18"><span class="section-no">4.4</span> 系统调用闭环</h2>
-<h3 id="s-4-4-1"><span class="section-no">4.4.1</span> 系统调用流程</h3>
+</code></pre></figure><h2 id="s18"><span class="section-no">5.4</span> 系统调用闭环</h2>
+<h3 id="s-4-4-1"><span class="section-no">5.4.1</span> 系统调用流程</h3>
 <p><img src="xv6%20book.assets/%E7%B3%BB%E7%BB%9F%E8%B0%83%E7%94%A8%E6%B5%81%E7%A8%8B.jpg" alt="系统调用流程" loading="lazy"></p>
-<h3 id="s-4-4-2"><span class="section-no">4.4.2</span> Code: Calling system calls</h3>
+<h3 id="s-4-4-2"><span class="section-no">5.4.2</span> Code: Calling system calls</h3>
 <p>系统调用有时需要将用户空间的数据安全拷贝到内核空间，反之亦然，由于内核页表和用户页表映射不同那么该如何拷贝呢？</p>
 <p>（1）、对于某一些用户传入系统调用的参数的拷贝</p>
-<p>​	内核 trap 代码将用 户寄存器保存到当前进程的 trapframe 中，内核代码可以在那里找到它们。函数 argint、 argaddr 和 argfd 从 trapframe 中以整数、指针或文件描述符的形式检索第 n 个系统调用参 数。它们都调用 argraw 在 trapframe 中检索相应的数据(kernel/syscall.c:35)。</p>
+<p>　　内核 trap 代码将用 户寄存器保存到当前进程的 trapframe 中，内核代码可以在那里找到它们。函数 argint、 argaddr 和 argfd 从 trapframe 中以整数、指针或文件描述符的形式检索第 n 个系统调用参 数。它们都调用 argraw 在 trapframe 中检索相应的数据(kernel/syscall.c:35)。</p>
 <p>（2）、一些系统调用传递指针作为参数，而内核必须使用这些指针来读取或写入用户内存。例 如，exec 系统调用会向内核传递一个指向用户空间中的字符串的指针数组。</p>
-<p>​	内核实现了安全地将数据复制到用户提供的地址或从用户提供的地址复制数据的函数。</p>
+<p>　　内核实现了安全地将数据复制到用户提供的地址或从用户提供的地址复制数据的函数。</p>
 <ul>
 <li>以下三个函数都是在<strong>内核区</strong>执行的，所以copyin和copyinstr的src参数是用户的虚拟地址dst是内核的虚拟地址可以直接传入内核区的一个变量指针，copyout的dstva参数是用户的虚拟地址，需要用walkaddr解析成物理地址，而src是内核的虚拟地址由内核页表直接解析。</li>
 </ul>
@@ -1640,7 +1640,7 @@
 <span class="source-row" data-line="20"><span class="source-text">  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;</span></span>
 <span class="source-row" data-line="21"><span class="source-text">}</span></span>
 </code></pre></figure><h1 id="s19">6、页错误</h1>
-<h2 id="s20"><span class="section-no">5.1</span> 页错误类型</h2>
+<h2 id="s20"><span class="section-no">6.1</span> 页错误类型</h2>
 <table>
 <thead>
 <tr>
@@ -1688,28 +1688,28 @@
 <li>stval寄存器：错误的<strong>虚拟地址</strong></li>
 <li>sepc：引发错误的<strong>指令</strong>所在的地址</li>
 </ul>
-<h2 id="s21"><span class="section-no">5.2</span> 应用场景</h2>
-<p>（1）写时复制（COW-fork）
-• 来源：父进程fork出子进程后，常常执行exec替换内存，故子进程拷贝的父进程内存绝大部分是多余的，但是直接共享内存会导致父子进程的写干扰，这时就需要利用缺页错误来实现灵活的共享内存。
-• 原理：开始时父子进程共享内存页，但是都为只读模式 -&gt; 子进程尝试往某页写入 ，出现page fault -&gt; 内核复制该页并为子进程添加映射 -&gt;对父子进程开放读写权限并更新进程页表 -&gt;返回导致缺页的指令重新运行；
-只有当子进程真正需要该页时，才触发page fault进行内存拷贝，否者保持共享。
-• 注：父进程往往有多个子进程，每个物理页面会维护一个ref表示共享进程数。每有一个进程需要释放，则--ref，直到ref为0才真正释放</p>
-<p>（2）懒惰分配（Lazy Allocation）
-• 来源：程序往往申请比所需内存数更大的内存，比如矩阵（int a[N][N]）
-• 原理：用户调用sbrk申请内存 -&gt; sz=sz+n，增长虚拟地址，但不实际分配物理内存，而是设置这些页无效-&gt; 访问未分配的无效页，page fault -&gt; 分配物理内存并更新页表。</p>
-<p>（3）按需调页（Demand Paging）
-• 原理：进程在分配内存时，只完成虚拟地址的分配，只有在触发页面错误后，才进行物理内存的分配，加载并重新映射pte；在页面错误时，把页面从文件读取到内存中，重新映射并运行原始内存；本质是对于内存的节省。
-• 页面置换：进程需要装载页进入内存，但是内存不足时，内核逐出evict物理页到磁盘并标记无效 -&gt; 其他进程读取该页时，触发缺页异常，产生缺页错误 -&gt; 再从磁盘读入到内存, 改写PTE为有效后更新页表 -&gt; 重新执行读写指令。
-• 页面驱逐策略：LRU（Least Recently Used），优先驱逐非脏页。</p>
-<p>（4）按需补零（Zero Fill on Demand）
-• 原理：对于全局变量而言，由于初始化全为0，因此只需要在单一页物理地址补0（只读），并将所需要的BSS中全部映射到这一页。在调用这些全局变量时，利用缺页错误进行重新申请分配。其本质是推迟花费；
-• 注：按需补零，只是将一些内存分配操作推迟到了处理 page fault 时, 而由于会触发 trap 进入内核, 因此会有额外的存储开销和性能开销</p>
-<p>（5）内存映射文件（Mmap）
-• 概述：将完整或部分文件加载到内存中, 通过对内存相关地址的读写来操作文件.
-• 原理：一般操作系统会提供 mmap 系统调用. 该系统调用会接受虚拟地址(va), 长度(len), protection, 一些标志位(flags), 打开的文件描述符(fd)和偏移量(offset). 从 fd 对应的文件的 offset 位置开始, 映射长度为 len 的内容到虚拟地址 va, 同时加上一些 protection, 如只读或读写.
-• 实现：一般文件都是懒加载, 通过 Virtual Memory Area, VMA结构记录相关信息. 通过 page fault 将实际文件内容映射到内存; 通过 unmap 系统调用将文件映射的脏页写回文件.</p>
+<h2 id="s21"><span class="section-no">6.2</span> 应用场景</h2>
+<p>（1）写时复制（COW-fork）<br>
+<span class="note-line bullet">• 来源：父进程fork出子进程后，常常执行exec替换内存，故子进程拷贝的父进程内存绝大部分是多余的，但是直接共享内存会导致父子进程的写干扰，这时就需要利用缺页错误来实现灵活的共享内存。</span><br>
+<span class="note-line bullet">• 原理：开始时父子进程共享内存页，但是都为只读模式 -&gt; 子进程尝试往某页写入 ，出现page fault -&gt; 内核复制该页并为子进程添加映射 -&gt;对父子进程开放读写权限并更新进程页表 -&gt;返回导致缺页的指令重新运行；</span><br>
+只有当子进程真正需要该页时，才触发page fault进行内存拷贝，否者保持共享。<br>
+<span class="note-line bullet">• 注：父进程往往有多个子进程，每个物理页面会维护一个ref表示共享进程数。每有一个进程需要释放，则--ref，直到ref为0才真正释放</span></p>
+<p>（2）懒惰分配（Lazy Allocation）<br>
+<span class="note-line bullet">• 来源：程序往往申请比所需内存数更大的内存，比如矩阵（int a[N][N]）</span><br>
+<span class="note-line bullet">• 原理：用户调用sbrk申请内存 -&gt; sz=sz+n，增长虚拟地址，但不实际分配物理内存，而是设置这些页无效-&gt; 访问未分配的无效页，page fault -&gt; 分配物理内存并更新页表。</span></p>
+<p>（3）按需调页（Demand Paging）<br>
+<span class="note-line bullet">• 原理：进程在分配内存时，只完成虚拟地址的分配，只有在触发页面错误后，才进行物理内存的分配，加载并重新映射pte；在页面错误时，把页面从文件读取到内存中，重新映射并运行原始内存；本质是对于内存的节省。</span><br>
+<span class="note-line bullet">• 页面置换：进程需要装载页进入内存，但是内存不足时，内核逐出evict物理页到磁盘并标记无效 -&gt; 其他进程读取该页时，触发缺页异常，产生缺页错误 -&gt; 再从磁盘读入到内存, 改写PTE为有效后更新页表 -&gt; 重新执行读写指令。</span><br>
+<span class="note-line bullet">• 页面驱逐策略：LRU（Least Recently Used），优先驱逐非脏页。</span></p>
+<p>（4）按需补零（Zero Fill on Demand）<br>
+<span class="note-line bullet">• 原理：对于全局变量而言，由于初始化全为0，因此只需要在单一页物理地址补0（只读），并将所需要的BSS中全部映射到这一页。在调用这些全局变量时，利用缺页错误进行重新申请分配。其本质是推迟花费；</span><br>
+<span class="note-line bullet">• 注：按需补零，只是将一些内存分配操作推迟到了处理 page fault 时, 而由于会触发 trap 进入内核, 因此会有额外的存储开销和性能开销</span></p>
+<p>（5）内存映射文件（Mmap）<br>
+<span class="note-line bullet">• 概述：将完整或部分文件加载到内存中, 通过对内存相关地址的读写来操作文件.</span><br>
+<span class="note-line bullet">• 原理：一般操作系统会提供 mmap 系统调用. 该系统调用会接受虚拟地址(va), 长度(len), protection, 一些标志位(flags), 打开的文件描述符(fd)和偏移量(offset). 从 fd 对应的文件的 offset 位置开始, 映射长度为 len 的内容到虚拟地址 va, 同时加上一些 protection, 如只读或读写.</span><br>
+<span class="note-line bullet">• 实现：一般文件都是懒加载, 通过 Virtual Memory Area, VMA结构记录相关信息. 通过 page fault 将实际文件内容映射到内存; 通过 unmap 系统调用将文件映射的脏页写回文件.</span></p>
 <h1 id="s22">7、中断和设备驱动</h1>
-<h2 id="s23"><span class="section-no">6.1</span> 平台级中断控制器PLIC</h2>
+<h2 id="s23"><span class="section-no">7.1</span> 平台级中断控制器PLIC</h2>
 <p>用于解决多设备多核心下的中断分发和中断优先级处理和唯一性问题。</p>
 <p>RISK-V平台的所有外部设备会向PLIC发送中断请求，再由PLIC转发。PLIC可以设置接收哪些类型中断以及设置不同类型的中断优先级，还可以实现多核心中断分发，设置哪些中断分发给哪些cpu执行，提高多核心利用率。</p>
 <p>kernel/plic.c</p>
@@ -1756,16 +1756,16 @@
 <span class="source-row" data-line="41"><span class="source-text"></span></span>
 </code></pre></figure><p>plicinit：用来开启哪些设备的中断，并且设置中断优先级，比如uart，磁盘等等</p>
 <p>plicinithart：①、获取当前核心id</p>
-<p>​			②、设置当前核心的内核模式允许接收来自PLIC的中断请求</p>
-<p>​			③、设置当前核心的中断阈值（只有优先级高于阈值的中断请求才会被处理）</p>
-<h2 id="s24"><span class="section-no">6.2</span> uart寄存器</h2>
+<p>　　		②、设置当前核心的内核模式允许接收来自PLIC的中断请求</p>
+<p>　　		③、设置当前核心的中断阈值（只有优先级高于阈值的中断请求才会被处理）</p>
+<h2 id="s24"><span class="section-no">7.2</span> uart寄存器</h2>
 <p><img src="xv6%20book.assets/uart%E5%AF%84%E5%AD%98%E5%99%A8.png" alt="img" loading="lazy"></p>
 <p><img src="xv6%20book.assets/%E6%B3%A2%E7%89%B9%E7%8E%87%E8%A1%A8.png" alt="波特率表" loading="lazy"></p>
-<h2 id="s25"><span class="section-no">6.3</span> 控制台输入</h2>
+<h2 id="s25"><span class="section-no">7.3</span> 控制台输入</h2>
 <p>流程：</p>
 <p>1、shell进程等待读取终端输入：终端初始化consoleinit()，PLIC初始化 → userinit()加载initcode.s → schedule()调度第一个进程initcode.s → initcode执行exec(“init.c”) → init.c fork一个子进程执行 exec(“sh”) → sh.c执行getcmd() → 系统调用read() → 一系列函数调用 →<strong>consoleread（devsw[]）：读取consoleintr写入环形数组缓冲区的终端数据，并将数据传回用户空间（如果数组没数据，则consoleread睡眠等待（即shell进程睡眠）。</strong>→ 通过read系统调用返回用户空间。</p>
 <p>2、uart向shell转发用终端数据：用户在终端键入一个字符 →  触发uart中断 → PLIC转发中断 → xv6trap → devintry()判断外部中断类型进行相应处理，如果是uart中断 →  uartintry() 从uart寄存器取出用户输入字符 → <strong>consoleintr()：接收来自uart的字符，对于特殊字符特殊处理，对于普通字符则存放在缓冲区中，待接收到换行字符，或者缓冲区堆满</strong> → wakeup(&amp;cons.r):通过cons.r来索引<strong>唤醒睡眠中的shell进程</strong></p>
-<h3 id="s-6-3-1"><span class="section-no">6.3.1</span> shell进程等待读取终端输入</h3>
+<h3 id="s-6-3-1"><span class="section-no">7.3.1</span> shell进程等待读取终端输入</h3>
 <p>（1）、consoleread():</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　58 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">consoleread</span><span class="hljs-params">(<span class="hljs-type">int</span> user_dst, uint64 dst, <span class="hljs-type">int</span> n)</span></span></span>
@@ -1832,7 +1832,7 @@
 <p>①、在变量里面存放的都是补码，对于正数补码是它本身，负数则是符号位不变其他位取反+1。</p>
 <p>②、做变量比较等运算的时候，编译器会把补码解析成数值再进行比较计算，解析方式如下：</p>
 <p><img src="xv6%20book.assets/%E8%A1%A5%E7%A0%81%E8%A7%A3%E6%9E%90.png" alt="补码解析" loading="lazy"></p>
-<p>③、对于char类型的cons.buf如果传入字符的ascll码的值为128，那么它存储的形式为10000000，编译器解析出来的就是-128（-128+0<em>64+...）用一个char类型的c来接收的话那么它解析出来会是-128，如果是unsigned char那么它解析出来的就是128（128+0</em>64+...）。</p>
+<p>③、对于char类型的cons.buf如果传入字符的ascll码的值为128，那么它存储的形式为10000000，编译器解析出来的就是-128（-128+0*64+...）用一个char类型的c来接收的话那么它解析出来会是-128，如果是unsigned char那么它解析出来的就是128（128+0*64+...）。</p>
 <p>④、所以如果用char c来接收的话那么对于128~255范围的字符永远无法正确解析，因为字符越界了。但是如果用int c接收的话，直接int解析出来还是-128，需要转换为unsigned char才能正确解析。这里用int接收目的就是为了提醒开发者需要进行类型转换如果用char接收开发者很容易执行if（c == 128）造成误判。</p>
 <p>补充：整型提升</p>
 <p>对于所有运算，计算机要求其只是是4个字节的数据，所有会再运算之前把数值扩展为4字节int类型</p>
@@ -1875,8 +1875,8 @@
 <span class="source-row" data-line="23"><span class="source-text">    acquire(lk);        <span class="hljs-comment">// 重新获取传入的锁（比如cons.lock），保证后续操作的锁持有</span></span></span>
 <span class="source-row" data-line="24"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="25"><span class="source-text">}</span></span>
-</code></pre></figure><h3 id="s-6-3-2"><span class="section-no">6.3.2</span> uart向shell转发用终端数据</h3>
-<h4 id="s-6-3-2-1"><span class="section-no">6.3.2.1</span> 控制台初始化（consoleinit）</h4>
+</code></pre></figure><h3 id="s-6-3-2"><span class="section-no">7.3.2</span> uart向shell转发用终端数据</h3>
+<h4 id="s-6-3-2-1"><span class="section-no">7.3.2.1</span> 控制台初始化（consoleinit）</h4>
 <p>（1）、读写uart寄存器：通过基地址+偏移地址实现</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　3 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> Reg(reg) ((volatile unsigned char *)(UART0 + reg))</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">define</span> ReadReg(reg) (*(Reg(reg)))	<span class="hljs-comment">//读</span></span></span></span>
@@ -1957,7 +1957,7 @@
 </code></pre></figure><p><strong>所以在fileread中r = devsw[f-&gt;major].read(1, addr, n);其实就是调用consoleread(1, addr, n);</strong></p>
 <p>这里值得补充的一点是，在UNIX系统中，有主设备号(major device number)和从设备号(minor device number)的区分，其中主设备号用来确定设备要使用的驱动程序大类。是的，在操作系统中一个驱动程序可以服务多个设备，这些设备往往拥有类似的特征，因此它们的驱动程序构成非常类似，不需要为每个设备都重写一遍非常相似的驱动程序。</p>
 <p>而即便再类似的外部设备，它们的驱动程序也一定会有细微差别，这时候就需要借助从设备号(minor device number)在驱动程序中对特定的设备加以区分和细节处理了。所以所谓主从设备号就是操作系统内核中用于将特定驱动程序和设备关联起来的两个标识符</p>
-<h4 id="s-6-3-2-2"><span class="section-no">6.3.2.2</span> devinty()</h4>
+<h4 id="s-6-3-2-2"><span class="section-no">7.3.2.2</span> devinty()</h4>
 <p>devinty():识别当前触发的中断类型，调用对应的处理逻辑，完成中断确认，最终返回中断处理结果（标识处理了哪种中断）。</p>
 <p>scause寄存器：是64位，最高位（第63）：1表示中断，0表示异常；低8位：9表示外部中断，1表示软件中断</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　35 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">devintr</span><span class="hljs-params">()</span></span></span>
@@ -2003,7 +2003,7 @@
 <p>设备外部中断：触发源来自外部设备，该中断信号被PLIC感知并转发，在 CPU 的 S-Mode（内核态）下，由 <code>trap.c</code> 中的 <code>devintr()</code> 函数处理。</p>
 </li>
 </ul>
-<h4 id="s-6-3-2-3"><span class="section-no">6.3.2.3</span> uartintr()/consoleintr()</h4>
+<h4 id="s-6-3-2-3"><span class="section-no">7.3.2.3</span> uartintr()/consoleintr()</h4>
 <ul>
 <li>uartintr：</li>
 </ul>
@@ -2094,7 +2094,7 @@
 <span class="source-row" data-line="52"><span class="source-text">  release(&amp;cons.lock);  <span class="hljs-comment">// 释放控制台锁，完成中断处理</span></span></span>
 <span class="source-row" data-line="53"><span class="source-text">}</span></span>
 </code></pre></figure><p>接收来自uart的字符，对于特殊字符特殊处理，对于普通字符则存放在缓冲区中，待换行字符或者缓冲区堆满唤醒进程，并将读指针传给进程。</p>
-<h4 id="s-6-3-2-4"><span class="section-no">6.3.2.4</span> wakeup唤醒进程</h4>
+<h4 id="s-6-3-2-4"><span class="section-no">7.3.2.4</span> wakeup唤醒进程</h4>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　12 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> <span class="hljs-title function_">wakeup</span><span class="hljs-params">(<span class="hljs-type">void</span> *chan)</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">{</span></span>
 <span class="source-row" data-line="3"><span class="source-text">  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">proc</span> *<span class="hljs-title">p</span>;</span></span></span>
@@ -2107,13 +2107,13 @@
 <span class="source-row" data-line="10"><span class="source-text">    release(&amp;p-&gt;lock);</span></span>
 <span class="source-row" data-line="11"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="12"><span class="source-text">}</span></span>
-</code></pre></figure><h2 id="s26"><span class="section-no">6.4</span> 控制台输出</h2>
+</code></pre></figure><h2 id="s26"><span class="section-no">7.4</span> 控制台输出</h2>
 <p>（1）、第一种：用户程序向控制台输出信息（异步）：比如使用printf打印 → printf系统调用write → 调用consolewrite：通过either_copyin将内核的数据或者用户的数据拷贝到内核空间调用userputc → userputc：每次往uart的发送缓冲区写一个字符（如果缓冲区满了则停止写先让进程sleep）调用usartstart → usartstart每次拷贝一个字符到usart硬件里让其发送出去，唤醒进程继续往缓冲区写数据。</p>
 <p>注意：uartintr 调用 uartstart，uartintr 查看设备是否真的发送完成，并将下一个缓冲输出字 符交给设备，每当 UART 发送完一个字节，就会产生一个中断。因此，如果一个进程向控制台写入多个字节，通常第一个字节将由 uartputc 对 uartstart 的调用发送，其余的缓冲字节 将随着发送完成中断的到来由 uartintr 的 uartstart 调用发送。</p>
 <p>此外，由于cpu运行速度大于uart传输速度，如果每次向uart写入一个字符等待uart发送完成之后再次写入那么会造成cpu的浪费，所以xv6通过建立一个uart发送缓冲区来缓存数据，cpu负责向缓冲区里面写数据不会等待uart发送完成（观察uartstart如果uart还在发送那么return），uart发送完一个字符后会触发一次中断trap，中断会调用uartstart 继续发送缓冲区里的字符，直到发完。从而实现<strong>IO并发！</strong></p>
 <p>（2）、第二种用户输入命令在终端回显（同步）：用户调用consoleintr将用户键入的字符写入cons环形缓冲区的同时调用consputc将用户的输入立刻回显到终端上。</p>
 <p>注意：这个过程是同步的，不需要经过缓冲区，并且在发送时如果UART串口TX不是空闲的，它会阻塞在此直至发送成功。</p>
-<h3 id="s-6-4-1"><span class="section-no">6.4.1</span> 用户程序向控制台输出信息（异步）</h3>
+<h3 id="s-6-4-1"><span class="section-no">7.4.1</span> 用户程序向控制台输出信息（异步）</h3>
 <p>1、consolewrite：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　24 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-comment">// user write()s to the console go here.</span></span></span>
@@ -2222,7 +2222,7 @@
 <span class="source-row" data-line="43"><span class="source-text">}</span></span>
 <span class="source-row" data-line="44"><span class="source-text"></span></span>
 </code></pre></figure><p>OK，到这里我们大致将consolewrite函数分析得差不多了，它做的事情很简单，首先将数据从源地址拷贝到一个本地临时变量c中，然后将此字符放入输出缓冲区并驱动UART芯片将其发送出去，而这个由qemu模拟出来的UART 16550芯片的输出通道TX默认会连接到我们计算机的显示器上</p>
-<h3 id="s-6-4-2"><span class="section-no">6.4.2</span> 用户输入回显（同步）</h3>
+<h3 id="s-6-4-2"><span class="section-no">7.4.2</span> 用户输入回显（同步）</h3>
 <p>1、consputc：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　18 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">// 译：发送一个字符到UART，被(内核)printf调用，以及回显输入字符</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-comment">// 但不会被write()调用</span></span></span>
@@ -2242,9 +2242,9 @@
 <span class="source-row" data-line="16"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="17"><span class="source-text">}</span></span>
 <span class="source-row" data-line="18"><span class="source-text"></span></span>
-</code></pre></figure><p>consputc是运行在内核态下的，consolewrite是从用户态读取字符并显示的。
-• consputc输出字符是同步的，效率高，consolewrite输出字符是异步的，效率相对低。
-• consputc调用uartputc_sync完成同步字符发送，consolewrite则调用uartputc完成异步字符发送。
+</code></pre></figure><p>consputc是运行在内核态下的，consolewrite是从用户态读取字符并显示的。<br>
+<span class="note-line bullet">• consputc输出字符是同步的，效率高，consolewrite输出字符是异步的，效率相对低。</span><br>
+<span class="note-line bullet">• consputc调用uartputc_sync完成同步字符发送，consolewrite则调用uartputc完成异步字符发送。</span><br>
 正是因为consputc的同步发送，使得在consoleintr函数中，我们输入的字符可以第一时间回显给我们。</p>
 <p>2、uartputc_sync：</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　26 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">// 不使用中断的uartputc的替换版本</span></span></span>
@@ -2275,19 +2275,19 @@
 <span class="source-row" data-line="26"><span class="source-text"></span></span>
 </code></pre></figure><p>为什么要关中断：</p>
 <p>若不关中断：当前函数在执行while((ReadReg(LSR) &amp; LSR_TX_IDLE) == 0)（循环等待 LSR 空闲）时，UART 突然触发发送完成中断，CPU 暂停当前函数，跳去执行uartintr；uartintr会读取 LSR、甚至写入 THR，导致当前函数再次回到循环时，LSR 寄存器的状态已经被篡改，可能误判 “UART 仍忙”（实际已空闲）或 “UART 已空闲”（实际已被中断占用），最终导致发送逻辑错乱。还有就是与uartputc_sync初衷相违，uartputc_sync需要马上回显，但是中断会浪费时间。</p>
-<h2 id="s27"><span class="section-no">6.5</span> 控制台输入输出总结</h2>
+<h2 id="s27"><span class="section-no">7.5</span> 控制台输入输出总结</h2>
 <p><img src="xv6%20book.assets/%E6%8E%A7%E5%88%B6%E5%8F%B0%E8%BE%93%E5%85%A5%E8%BE%93%E5%87%BA.png" alt="控制台输入输出" loading="lazy"></p>
-<h2 id="s28"><span class="section-no">6.6</span> 设备驱动</h2>
-<p>​	驱动是操作系统中管理特定设备的代码，他有如下功能：1、配置设备相关的硬件，2、 告诉设备需要怎样执行，3、处理设备产生的中断，4、与等待设备 I/O 的进程进行交互。驱动程序的代码写起来可能很棘手，因为驱动程序与它所管理的设备会同时执行。此外，驱动 程序编写人员必须了解设备的硬件接口，但硬件接口可能是很复杂的，而且文档不够完善</p>
-<p>​	许多设备驱动程序在两个 context 中执行代码：上半部分(top half)在进程的内核线程中 运行，下半部分(bottom half)在中断时执行。上半部分是通过系统调用，如希望执行 I/O 的  read 和 write。这段代码可能会要求硬件开始一个操作（比如要求磁盘读取一个块）；然后代 码等待操作完成。最终设备完成操作并引发一个中断。驱动程序的中断处理程序，作为下半部分，推算出什么操作已经完成，如果合适的话，唤醒一个等待该操作的进程，并告诉硬件执行下一个操作。</p>
+<h2 id="s28"><span class="section-no">7.6</span> 设备驱动</h2>
+<p>　　驱动是操作系统中管理特定设备的代码，他有如下功能：1、配置设备相关的硬件，2、 告诉设备需要怎样执行，3、处理设备产生的中断，4、与等待设备 I/O 的进程进行交互。驱动程序的代码写起来可能很棘手，因为驱动程序与它所管理的设备会同时执行。此外，驱动 程序编写人员必须了解设备的硬件接口，但硬件接口可能是很复杂的，而且文档不够完善</p>
+<p>　　许多设备驱动程序在两个 context 中执行代码：上半部分(top half)在进程的内核线程中 运行，下半部分(bottom half)在中断时执行。上半部分是通过系统调用，如希望执行 I/O 的  read 和 write。这段代码可能会要求硬件开始一个操作（比如要求磁盘读取一个块）；然后代 码等待操作完成。最终设备完成操作并引发一个中断。驱动程序的中断处理程序，作为下半部分，推算出什么操作已经完成，如果合适的话，唤醒一个等待该操作的进程，并告诉硬件执行下一个操作。</p>
 <p>例如：控制台驱动程序console，下半部分里的consoleintr是由中断触发时执行的，将字符放入环形缓冲区，待缓冲区满的时候唤醒睡眠的shell进程；上半部分对应的时consoleread。通过系统调用read，读取缓冲区里的数据。</p>
 <p>驱动并发安全：</p>
 <p>（1）、对于一块公共的缓冲区需要用锁保护，比如一个进程a调用consoleread读取缓冲区中的数据，然后cpu由于触发uart硬件中断要往缓冲区里面写数据，这两个同时进行会导致缓冲区里的数据错乱。所以需要加锁来保证读取的时候缓冲区无法写入。</p>
 <p>（2）、一个shell进程可能正在等待来自设备的输入，但是设备输入未完成此时shell进程会睡眠，cpu会去调度其他进程比如A，如果这个时候设备中断，如果中断程序利用当前进程的页表copyout往用户区写数据那么数据会写给A进程而非shell。所以中断程序不允许知道被中断的进程或代码。中断处理程序通常只做相对较少的工作（例如，只是将输入数据复制到缓冲区），并唤醒上半部分代码（shell进程里的consoleread）来做剩下的工作。</p>
-<h2 id="s29"><span class="section-no">6.7</span> 现代操作系统</h2>
-<p>​	由于现在cpu的寄存器越来越多了，每次触发中断进行现场保护和恢复现在所需要操作的寄存器也就越来越多，中断的开销越来越大。如果是高速设备，那么他会频繁的触发中断，然而cpu需要频繁的处理中断，cpu开销巨大且容易跟不上。所以这个时候cpu采用轮询的机制，cpu一直循环读取设备寄存器的字符，不采用中断。但是这又引发了一个问题，如果这个设备是一个低速设备，设备大部分时间空闲，那么cpu大部分时间都在做无意义的轮询工作，大量浪费了cpu的时间；故现在的驱动程序会根据设备的负载情况来选择采用中断还是轮询的方式读取设备数据！</p>
+<h2 id="s29"><span class="section-no">7.7</span> 现代操作系统</h2>
+<p>　　由于现在cpu的寄存器越来越多了，每次触发中断进行现场保护和恢复现在所需要操作的寄存器也就越来越多，中断的开销越来越大。如果是高速设备，那么他会频繁的触发中断，然而cpu需要频繁的处理中断，cpu开销巨大且容易跟不上。所以这个时候cpu采用轮询的机制，cpu一直循环读取设备寄存器的字符，不采用中断。但是这又引发了一个问题，如果这个设备是一个低速设备，设备大部分时间空闲，那么cpu大部分时间都在做无意义的轮询工作，大量浪费了cpu的时间；故现在的驱动程序会根据设备的负载情况来选择采用中断还是轮询的方式读取设备数据！</p>
 <h1 id="s30">8、锁</h1>
-<h2 id="s31"><span class="section-no">7.1</span> 竞争现象（race conditions）</h2>
+<h2 id="s31"><span class="section-no">8.1</span> 竞争现象（race conditions）</h2>
 <p>对于为一个链表进行头插的操作</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　17 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">element</span>{</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">    <span class="hljs-type">int</span> data;</span></span>
@@ -2309,7 +2309,7 @@
 </code></pre></figure><p>如 果两个 CPU 同时执行 push，那么两个 CPU 可能都会执行图所示的第 15 行，然后其中 一个才执行第 16 行，这就会产生一个不正确的结果。这样就会出现两个 list 元素，将 next 设为 list 的前值。当对 list 的两次赋值发生在第 16 行时，第二次赋值将覆盖 第一次赋值；第一次赋值中涉及的元素将丢失。</p>
 <p><img src="xv6%20book.assets/%E7%AB%9E%E4%BA%89%E7%8E%B0%E8%B1%A1.png" alt="竞争现象" loading="lazy"></p>
 <p>解决措施是在14、15行前后添加加锁和解锁操作。但是锁会使得并行的程序转换为串行的程序，一个cpu持有锁，另一个cpu只能等待该cpu解锁之后取得锁才能访问公共数据，会减小运行效率。</p>
-<h2 id="s32"><span class="section-no">7.2</span> code：locks</h2>
+<h2 id="s32"><span class="section-no">8.2</span> code：locks</h2>
 <p>理论上的加锁机制</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　12 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">acquire</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> spinlock *lk)</span></span></span>
@@ -2355,20 +2355,20 @@
 <span class="source-row" data-line="10"><span class="source-text"></span></span>
 <span class="source-row" data-line="11"><span class="source-text">  pop_off();		<span class="hljs-comment">//开中断</span></span></span>
 <span class="source-row" data-line="12"><span class="source-text">}</span></span>
-</code></pre></figure><h2 id="s33"><span class="section-no">7.3</span> 栅栏函数（__sync_synchronize）</h2>
-<p>​	人们很自然地认为程序是按照源代码语句出现的顺序来执行的。然而，许多编译器和 CPU 为了获得更高的性能，会不按顺序执行代码。如果一条指令需要很多周期才能完成， CPU 可能会提前发出该指令，以便与其他指令重叠，避免 CPU 停顿 	这里我们发现再acquire和release里面都有这个 __sync_synchronize函数，这个函数是一个栅栏函数起到内存屏障的作用。CPU 和编译器为了提升性能，会做一个 “骚操作”：在不影响单线程逻辑的前提下，重排序内存读写指令（比如先执行写操作，再执行读操作，或者反过来）。但在多 CPU 抢自旋锁的场景下，这种 “乱序” 会出大问题：比如将对公共区域读写操作提前到修改lock之前，这就会导致还没加锁成功就修改了公共数据区导致并发问题。加了一个栅栏函数是为了严格保证对公共数据区的读取操作只能在加锁之后。同理在解锁的时候也要保证将lk-&gt;cpu置为0之后才能解锁，如果没有内存屏障先解锁在置lk-&gt;cpu，那么会可能出现其他cpu拿锁之后写lk-&gt;cpu之后你才执行完lk-&gt;cpu置0，导致lk-&gt;cpu被覆盖。</p>
-<h2 id="s34"><span class="section-no">7.4</span> EMSI协议+总线嗅探</h2>
+</code></pre></figure><h2 id="s33"><span class="section-no">8.3</span> 栅栏函数（__sync_synchronize）</h2>
+<p>　　人们很自然地认为程序是按照源代码语句出现的顺序来执行的。然而，许多编译器和 CPU 为了获得更高的性能，会不按顺序执行代码。如果一条指令需要很多周期才能完成， CPU 可能会提前发出该指令，以便与其他指令重叠，避免 CPU 停顿 	这里我们发现再acquire和release里面都有这个 __sync_synchronize函数，这个函数是一个栅栏函数起到内存屏障的作用。CPU 和编译器为了提升性能，会做一个 “骚操作”：在不影响单线程逻辑的前提下，重排序内存读写指令（比如先执行写操作，再执行读操作，或者反过来）。但在多 CPU 抢自旋锁的场景下，这种 “乱序” 会出大问题：比如将对公共区域读写操作提前到修改lock之前，这就会导致还没加锁成功就修改了公共数据区导致并发问题。加了一个栅栏函数是为了严格保证对公共数据区的读取操作只能在加锁之后。同理在解锁的时候也要保证将lk-&gt;cpu置为0之后才能解锁，如果没有内存屏障先解锁在置lk-&gt;cpu，那么会可能出现其他cpu拿锁之后写lk-&gt;cpu之后你才执行完lk-&gt;cpu置0，导致lk-&gt;cpu被覆盖。</p>
+<h2 id="s34"><span class="section-no">8.4</span> EMSI协议+总线嗅探</h2>
 <p>MESI协议其实是缓存中数据的四种状态的缩写，这四种状态决定着数据更新将如何同步 ：</p>
 <p>M : modified —— 修改，数据只存在于本Cache中，但被本核心修改，还没同步到内存</p>
 <p>E : exclusive —— 独享，数据只存在于本Cache中，和内存数据一样</p>
 <p>S : shared —— 共享，数据存在于很多Cache中，和内存数据一样</p>
 <p>I : invalid ——无效，本核心Cache line无效。</p>
-<p>这里有四个核心A、B、C、D，有一个数据X在核心A的缓存中，且被该核心改过，但没有传回主内存，而其他缓存则没有这个数据X。 这样的情况下，核心A里的数据X，其状态就是M——修改状态，此时，核心B想修改数据X，那么首先： 核心B通过总线告知自己需要获取数据X，总线向各核心索取X的最新数据 核心A将数据X传回总线，核心B和主内存都从总线读取最新的数据X，然后A、B核心的缓存块状态为S——共享 核心B对自己缓存中的数据X修改，B核心缓存块为M——修改，同时将该消息告知总线，A核心缓存为I——无效
+<p>这里有四个核心A、B、C、D，有一个数据X在核心A的缓存中，且被该核心改过，但没有传回主内存，而其他缓存则没有这个数据X。 这样的情况下，核心A里的数据X，其状态就是M——修改状态，此时，核心B想修改数据X，那么首先： 核心B通过总线告知自己需要获取数据X，总线向各核心索取X的最新数据 核心A将数据X传回总线，核心B和主内存都从总线读取最新的数据X，然后A、B核心的缓存块状态为S——共享 核心B对自己缓存中的数据X修改，B核心缓存块为M——修改，同时将该消息告知总线，A核心缓存为I——无效<br>
 如果你看明白了上面这个例子，其实你已经理解了流程的核心原理，即各核心通过总线嗅探来检测和传播数据，并严格遵守状态转换规则，实时更新本缓存的状态。这里，可以给大家介绍一个MESI过程的可视化网站，方便大家加深理解:<a href="https://www.scss.tcd.ie/Jeremy.Jones/VivioJS/caches/MESIHelp.htm">VivioJS MESI help</a></p>
-<h2 id="s35"><span class="section-no">7.5</span> 死锁和加锁顺序</h2>
-<p>​	如果一个穿过内核的代码路径必须同时持有多个锁，那么所有的代码路径以相同的顺序获取这些锁是很重要的。如果他们不这样做，就会有死锁的风险。假设线程 T1执行代码 path1 并获取锁 A，线程 T2 执行代码 path2 并获取锁 B，接下来 T1 会尝试获取锁 B，T2 会尝试获 取锁 A，这两次获取都会无限期地阻塞，因为在这两种情况下，另一个线程都持有所需的锁， 并且不会释放它，直到它的获取返回。为了避免这样的死锁，所有的代码路径必须以相同的顺序获取锁。对全局锁获取顺序的需求意味着锁实际上是每个函数规范的一部分：调用者调 用函数的方式必须使锁按照约定的顺序被获取。</p>
-<p>​	死锁的危险往往制约着人们对锁方案的细化程度，因为更多的锁往往意味着更多的死锁机会。避免死锁是内核实现的重要需求。</p>
-<h2 id="s36"><span class="section-no">7.6</span> 锁和中断处理</h2>
+<h2 id="s35"><span class="section-no">8.5</span> 死锁和加锁顺序</h2>
+<p>　　如果一个穿过内核的代码路径必须同时持有多个锁，那么所有的代码路径以相同的顺序获取这些锁是很重要的。如果他们不这样做，就会有死锁的风险。假设线程 T1执行代码 path1 并获取锁 A，线程 T2 执行代码 path2 并获取锁 B，接下来 T1 会尝试获取锁 B，T2 会尝试获 取锁 A，这两次获取都会无限期地阻塞，因为在这两种情况下，另一个线程都持有所需的锁， 并且不会释放它，直到它的获取返回。为了避免这样的死锁，所有的代码路径必须以相同的顺序获取锁。对全局锁获取顺序的需求意味着锁实际上是每个函数规范的一部分：调用者调 用函数的方式必须使锁按照约定的顺序被获取。</p>
+<p>　　死锁的危险往往制约着人们对锁方案的细化程度，因为更多的锁往往意味着更多的死锁机会。避免死锁是内核实现的重要需求。</p>
+<h2 id="s36"><span class="section-no">8.6</span> 锁和中断处理</h2>
 <p>为什么在加锁之前需要先关闭中断，在解锁之后才能开启中断呢？</p>
 <p>原因是：如果加锁之后不关闭中断的话会容易造成死锁，当前cpu里进程A拿到了锁，在其未释放锁之前触发了设备中断，如果中断服务程序又进行了拿锁的操作，那么这个时候中断程序会自旋卡死在中断里。或者说触发的是定时器中断，在进程a未释放锁，如果cpu调度了进程b那么进程b在拿锁的时候会panic。</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　21 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> <span class="hljs-title function_">push_off</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span>		<span class="hljs-comment">//关闭中断</span></span></span>
@@ -2392,15 +2392,15 @@
 <span class="source-row" data-line="19"><span class="source-text">    intr_on();					<span class="hljs-comment">//开中断</span></span></span>
 <span class="source-row" data-line="20"><span class="source-text">}</span></span>
 <span class="source-row" data-line="21"><span class="source-text"></span></span>
-</code></pre></figure><h2 id="s37"><span class="section-no">7.7</span> code：usinglock</h2>
+</code></pre></figure><h2 id="s37"><span class="section-no">8.7</span> code：usinglock</h2>
 <ul>
 <li>粗粒度锁：锁的复杂性较低，但是容易影响程序并行效率。对于xv6中中的页链表锁，在一个cpu分配物理内存时，他会修改链表结构，而再次过程中其他cpu想要访问这个链表需要自旋等待会大大影响并行效率。</li>
 <li>细粒度锁：锁的复杂性较高，程序并行效率高。xv6 对每个文件都有一个单独的锁，这样操作不同文件的进 程往往可以不等待对方的锁就可以进行。如果想让进程同时写入同一文件的不同区域，文件锁方案可以做得更细。最后，锁粒度的决定需要考虑性能以及复杂性，但是如果锁的粒度低，加锁的方法复杂，容易触发死锁。</li>
 </ul>
-<h2 id="s38"><span class="section-no">7.8</span> 睡眠锁（sleep lock）</h2>
-<p>​	有时 xv6 需要长时间保持一个锁。例如，文件系统（第 8 章）在磁盘上读写文件内容 时，会保持一个文件的锁定，这些磁盘操作可能需要几十毫秒。当前进程持有自旋锁（中断被关闭），一直占据cpu，等待磁盘操作完成，这会导致cpu时间被大量浪费。</p>
-<p>​	所以有没有一种方案是，让cpu在旧进程等待磁盘操作完成的同时去调度新进程，同时又能够规避死锁的风险。xv6提供了一个睡眠锁来解决，睡眠锁不会关闭中断，允许cpu等待磁盘操作的时候触发定时器中断调度其他进程。</p>
-<p>​	采用睡眠锁，在该锁被某一个进程持有的时候，其他进程想要加锁不会阻塞等待而是会睡眠等待（睡眠期间cpu调度其他进程），在持锁进程解锁后会唤醒处于等待中的进程队列来拿锁。</p>
+<h2 id="s38"><span class="section-no">8.8</span> 睡眠锁（sleep lock）</h2>
+<p>　　有时 xv6 需要长时间保持一个锁。例如，文件系统（第 8 章）在磁盘上读写文件内容 时，会保持一个文件的锁定，这些磁盘操作可能需要几十毫秒。当前进程持有自旋锁（中断被关闭），一直占据cpu，等待磁盘操作完成，这会导致cpu时间被大量浪费。</p>
+<p>　　所以有没有一种方案是，让cpu在旧进程等待磁盘操作完成的同时去调度新进程，同时又能够规避死锁的风险。xv6提供了一个睡眠锁来解决，睡眠锁不会关闭中断，允许cpu等待磁盘操作的时候触发定时器中断调度其他进程。</p>
+<p>　　采用睡眠锁，在该锁被某一个进程持有的时候，其他进程想要加锁不会阻塞等待而是会睡眠等待（睡眠期间cpu调度其他进程），在持锁进程解锁后会唤醒处于等待中的进程队列来拿锁。</p>
 <p>（1）、睡眠锁的定义及初始化</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　15 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">sleeplock</span> {</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">  uint locked;       <span class="hljs-comment">// Is the lock held?</span></span></span>
@@ -2450,10 +2450,10 @@
 <span class="source-row" data-line="18"><span class="source-text">    acquire(lk);</span></span>
 <span class="source-row" data-line="19"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="20"><span class="source-text">}</span></span>
-</code></pre></figure><p>​	每一个进程都有一个进程锁（自旋锁），进程修改进程属性的时候需要加锁，如果不加锁会出现以下情况：如果cpu0想让进程A睡眠，cpu1目的是唤醒进程A，cpu0执行到p-&gt;chan = chan的时候cpu1正好执行完了wakeup，这会导致进程A实际没被唤醒会一直睡下去。加锁保证了进程还没“成功入睡”之前禁止被唤醒。避免出现假唤醒的情况！</p>
-<p>​	有一个复杂情况：如果 lk 和 p-&gt;lock 是同一个锁，如果 sleep 仍试图获取 p-&gt;lock， 就会和自己死锁。但是如果调用 sleep 的进程已经持有 p-&gt;lock，那么它就不需要再做任何事情来避免错过一个并发的 wakeup。**这样的情况发生在，wait (kernel/proc.c:582)调用 sleep 并持有 p-&gt;lock 时。 **</p>
-<p>​	在sleep里面发现当前cpu拿到了进程锁，然后去调度其他进程，那么会不会出现一个问题，当前cpu因为没用释放进程锁导致中断被关闭了，那么它手动执行了sched调度了一次进程，但是由于定时器中断被关闭，所以当前cpu调度完一次之后永远无法调度下一个进程呢？</p>
-<p>​	实际上不会，因为顺着代码找下去会发现当cpu返回调度函数scheduler()上下文的时候会执行一个解锁操作（参考下文9.3的跨进程加解锁），并且scheduler在每次执行的时候都会开中断。</p>
+</code></pre></figure><p>　　每一个进程都有一个进程锁（自旋锁），进程修改进程属性的时候需要加锁，如果不加锁会出现以下情况：如果cpu0想让进程A睡眠，cpu1目的是唤醒进程A，cpu0执行到p-&gt;chan = chan的时候cpu1正好执行完了wakeup，这会导致进程A实际没被唤醒会一直睡下去。加锁保证了进程还没“成功入睡”之前禁止被唤醒。避免出现假唤醒的情况！</p>
+<p>　　有一个复杂情况：如果 lk 和 p-&gt;lock 是同一个锁，如果 sleep 仍试图获取 p-&gt;lock， 就会和自己死锁。但是如果调用 sleep 的进程已经持有 p-&gt;lock，那么它就不需要再做任何事情来避免错过一个并发的 wakeup。<strong>这样的情况发生在，wait (kernel/proc.c:582)调用 sleep 并持有 p-&gt;lock 时。 </strong></p>
+<p>　　在sleep里面发现当前cpu拿到了进程锁，然后去调度其他进程，那么会不会出现一个问题，当前cpu因为没用释放进程锁导致中断被关闭了，那么它手动执行了sched调度了一次进程，但是由于定时器中断被关闭，所以当前cpu调度完一次之后永远无法调度下一个进程呢？</p>
+<p>　　实际上不会，因为顺着代码找下去会发现当cpu返回调度函数scheduler()上下文的时候会执行一个解锁操作（参考下文9.3的跨进程加解锁），并且scheduler在每次执行的时候都会开中断。</p>
 <p>（2）、解锁</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　22 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-title function_">releasesleep</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> sleeplock *lk)</span></span></span>
@@ -2488,20 +2488,20 @@
 <span class="source-row" data-line="8"><span class="source-text">}</span></span>
 </code></pre></figure><p>总结：自旋锁最适合短的临界区，因为等待它们会浪费 CPU 时间；睡眠锁对长时间的操作很有效。</p>
 <h1 id="s39">9、进程调度</h1>
-<h2 id="s40"><span class="section-no">8.1</span> 概念</h2>
+<h2 id="s40"><span class="section-no">9.1</span> 概念</h2>
 <p>对于xv6操作系统，他是一个8核系统，一个核心严格意义上在一个时间点上只能执行一个进程，一个8核的系统严格意义上可以同时执行8个进程。那么为什么会有一个单核系统同时执行多个进程的说法呢？实际上是cpu的进程调度机制，cpu规定一个进程不能一直执行下去，某个进程执行一段时间之后，会被暂停被迫让出cpu供其他进程运行，等到其他进程也执行相应的时间后该进程才有机会再次被执行。正是这种轮询的进程调度机制，给人一种单核系统能同时运行多个进程的感觉。</p>
-<h2 id="s41"><span class="section-no">8.2</span> 进程调度分析</h2>
+<h2 id="s41"><span class="section-no">9.2</span> 进程调度分析</h2>
 <ul>
 <li>
 <p>整体流程：</p>
 <p>①、每个cpu核心在mian.c完成初始化后都会进入scheduler函数进行进程调度，scheduler()函数是一个死循环会一直寻找处于就绪态的进程来执行。</p>
 <p>②、当有一个新进程被调度的时候，scheduler中的swtch会先把scheduler的上下文存放到当前cpu的结构体contest中，然后切换上下文去调度新进程。</p>
-<p>③、进程开始执行一段时间，cpu的时间片到了，触发定时器中断，进程进入trap执行yield，保存当前进程的上下文**并切换上下文去执行mian.c里的scheduler，scheduler再次调度新的进程。**实现进程的循环调度。</p>
+<p>③、进程开始执行一段时间，cpu的时间片到了，触发定时器中断，进程进入trap执行yield，保存当前进程的上下文<strong>并切换上下文去执行mian.c里的scheduler，scheduler再次调度新的进程。</strong>实现进程的循环调度。</p>
 <p>④、当一个进程到达生命周期后，会执行exit这个系统调用，它最终也会切回scheduler。</p>
 </li>
 </ul>
 <p>注意：1、cpu的时间片到达之后，cpu会默认切换回mian.c里面的scheduler，接下来要调度哪个进程都是由scheduler决定的！</p>
-<p>​	    2、并且本质上每个核心只能同时运行一个进程，再没有可以调度的进程的情况下，每个cpu都在运行调度器scheluder，我们把每个cpu的调度器叫做<strong>内核线程</strong>，xv6在启动的时候会给每个cpu分配一个内核栈，供每个cpu的调度器运行。并且保证这些不同cpu的调度器运行在自己的栈空间不互相干扰，如果多个cpu运行在同一个栈空间会出问题。</p>
+<p>　　    2、并且本质上每个核心只能同时运行一个进程，再没有可以调度的进程的情况下，每个cpu都在运行调度器scheluder，我们把每个cpu的调度器叫做<strong>内核线程</strong>，xv6在启动的时候会给每个cpu分配一个内核栈，供每个cpu的调度器运行。并且保证这些不同cpu的调度器运行在自己的栈空间不互相干扰，如果多个cpu运行在同一个栈空间会出问题。</p>
 <p><img src="xv6%20book.assets/%E8%BF%9B%E7%A8%8B%E8%B0%83%E5%BA%A6.png" alt="进程调度" loading="lazy"></p>
 <ul>
 <li>实现细节分析：</li>
@@ -2618,7 +2618,7 @@
 </code></pre></figure><ul>
 <li>这里注意：进程在swtch执行之前被调度，在swtch函数结束之后结束！！</li>
 </ul>
-<p>​	因为：新进程是在当前进程scheduler的switch中进行切换的，switch函数是不会返回的，它切换去执行新的进程，只有在新的进程被执行完之后（或者新进程的时间片到达之后）执行sched才能恢复上下文到swtch的下一条指令也就是c-&gt;proc = 0。所以当swtch结束说明新进程已经执行结束了或者说新进程的时间片到了。</p>
+<p>　　因为：新进程是在当前进程scheduler的switch中进行切换的，switch函数是不会返回的，它切换去执行新的进程，只有在新的进程被执行完之后（或者新进程的时间片到达之后）执行sched才能恢复上下文到swtch的下一条指令也就是c-&gt;proc = 0。所以当swtch结束说明新进程已经执行结束了或者说新进程的时间片到了。</p>
 <p>这同时也是lab3 pgtb中为什么要在swtch前后切换页表的原因。</p>
 <p>（5）、usertrap():cpu时间片到达，触发中断执行下面程序：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　19 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span></span></span>
@@ -2641,18 +2641,18 @@
 <span class="source-row" data-line="18"><span class="source-text">  release(&amp;p-&gt;lock);</span></span>
 <span class="source-row" data-line="19"><span class="source-text">}</span></span>
 </code></pre></figure><p>可以看到yield也是调用sched函数切回scheduler，接下来的进程调度由shceduler决定。</p>
-<h2 id="s42"><span class="section-no">8.3</span> 跨进程加锁解锁</h2>
+<h2 id="s42"><span class="section-no">9.3</span> 跨进程加锁解锁</h2>
 <p>上文在睡眠锁分析sleep的时候提到了，在修改进程的属性前后要进行加锁和解锁操作。这里涉及到了进程锁，xv6进程调度中有一个特殊的现象：跨进程加锁和解锁</p>
 <p><img src="xv6%20book.assets/%E8%B7%A8%E8%BF%9B%E7%A8%8B%E5%8A%A0%E9%94%81%E8%A7%A3%E9%94%81.png" alt="跨进程加锁解锁" loading="lazy"></p>
 <p>（1）、可以看到旧进程在调度其他进程之前修改了进程的属性，所以在此之前需要加锁。执行sched切换去调度其他进程（在旧进程之中并没有进行解锁）那么他在哪个时候解锁呢？答案是在内核线程调度器scheduler中进行解锁。在进程调度中说过sched会切换回scheduler，要调度哪个进程由scheduler决定；旧进程在执行sched时会执行swtch，swtch会返回上下文到scheduler的c-&gt;proc=0这个地方继续执行，而scheduler里面的release释放的就是旧进程的锁。到此旧进程的加锁和解锁操作就已经完成了！</p>
-<p>​	那么新进程的加锁和解锁是怎么进行的，scheduler里的for循环在寻找进程之前都会进行加锁，如果不能调度会直接解锁，如果符合调度条件那么会通过swtch返回新进程的上下文也就是右图sched的下一条指令，可以看到之后的release对新进程进行了解锁。</p>
+<p>　　那么新进程的加锁和解锁是怎么进行的，scheduler里的for循环在寻找进程之前都会进行加锁，如果不能调度会直接解锁，如果符合调度条件那么会通过swtch返回新进程的上下文也就是右图sched的下一条指令，可以看到之后的release对新进程进行了解锁。</p>
 <p>（2）、如果不进行跨进程加锁解锁会发生什么呢？也就是旧进程在sched之前解锁了会发生什么。</p>
-<p>​	xv6规定了在执行swtch之前必须持有进程锁，如果打破这项规定当旧进程将进程的状态设置为runnable之后解锁了，那么其他cpu可能刚刚好调度了这个进程，而旧进程还没有完成swtch的操作，此时两个cpu会同时运行在同一个内核栈上面，这样会出问题。如果swtch的时候需要持有锁，那么其他cpu想要调度该进程则会自旋等待该进程swtch完成之后释放锁再进行调度。</p>
+<p>　　xv6规定了在执行swtch之前必须持有进程锁，如果打破这项规定当旧进程将进程的状态设置为runnable之后解锁了，那么其他cpu可能刚刚好调度了这个进程，而旧进程还没有完成swtch的操作，此时两个cpu会同时运行在同一个内核栈上面，这样会出问题。如果swtch的时候需要持有锁，那么其他cpu想要调度该进程则会自旋等待该进程swtch完成之后释放锁再进行调度。</p>
 <p>（3）、跨进程加解锁是对于一个调度过的进程，也就是说进程存在上下文，那么对于一个全新的进程它又在哪里解锁呢？</p>
-<p>​	当一个新的进程第一次被调度时，它开始于 forkret (kernel/proc.c:527)。Forkret 的存在 是为了释放 p-&gt;lock，否则，新进程需要从 usertrapret 开始执行。</p>
-<h2 id="s43"><span class="section-no">8.4</span> mycpu()/myproc()</h2>
-<p>​	xv6会为每一个cpu核分配一个hardid，这个属于硬件的描述信息。在xv6启动过程中在机器模式的时候它会通过mstart函数将cpuid写道cpu维护的结构体当中去，并且让tp寄存器指向cpu维护的结构体。在监督模式下xv6无法直接读取cpuid（因为这个属于硬件信息）只能通过tp寄存器来访问cpu的结构体来获取当前cpuid。</p>
-<p>​	用户态对tp的干扰：用户程序在运行的时候有可能会修改tp寄存器的值，使得它不再指向cpu结构体，所以在内核返回用户的usertrapret中将tp寄存器暂存到进程的陷阱帧里；用户进入内核空间的时候uservec会恢复保存的tp值。对于内核空间的代码编译器规定其不能使用tp寄存器。</p>
+<p>　　当一个新的进程第一次被调度时，它开始于 forkret (kernel/proc.c:527)。Forkret 的存在 是为了释放 p-&gt;lock，否则，新进程需要从 usertrapret 开始执行。</p>
+<h2 id="s43"><span class="section-no">9.4</span> mycpu()/myproc()</h2>
+<p>　　xv6会为每一个cpu核分配一个hardid，这个属于硬件的描述信息。在xv6启动过程中在机器模式的时候它会通过mstart函数将cpuid写道cpu维护的结构体当中去，并且让tp寄存器指向cpu维护的结构体。在监督模式下xv6无法直接读取cpuid（因为这个属于硬件信息）只能通过tp寄存器来访问cpu的结构体来获取当前cpuid。</p>
+<p>　　用户态对tp的干扰：用户程序在运行的时候有可能会修改tp寄存器的值，使得它不再指向cpu结构体，所以在内核返回用户的usertrapret中将tp寄存器暂存到进程的陷阱帧里；用户进入内核空间的时候uservec会恢复保存的tp值。对于内核空间的代码编译器规定其不能使用tp寄存器。</p>
 <p>mycpu：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　5 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-keyword">struct</span> cpu* <span class="hljs-title function_">mycpu</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span> {</span></span>
 <span class="source-row" data-line="2"><span class="source-text">  <span class="hljs-type">int</span> id = cpuid();</span></span>
@@ -2670,7 +2670,7 @@
 <span class="source-row" data-line="6"><span class="source-text">  <span class="hljs-keyword">return</span> p;</span></span>
 <span class="source-row" data-line="7"><span class="source-text">}</span></span>
 </code></pre></figure><p>可以看到myproc在使用mycpu的期间进行了关闭中断的操作，但是myproc在使用期间不需要关闭中断，因为即使进程运行到其他的cpu上进程的结构体指针仍然指向当前进程维护的结构体。</p>
-<h2 id="s44"><span class="section-no">8.5</span> sleep()/wakeup()</h2>
+<h2 id="s44"><span class="section-no">9.5</span> sleep()/wakeup()</h2>
 <ul>
 <li>sleep：</li>
 </ul>
@@ -2694,11 +2694,11 @@
 <span class="source-row" data-line="18"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="19"><span class="source-text">}</span></span>
 </code></pre></figure><p>（1）、每一个进程都有一个进程锁（自旋锁），进程修改进程属性的时候需要加锁，如果不加锁会出现以下情况：如果cpu0想让进程A睡眠，cpu1目的是唤醒进程A，cpu0执行到p-&gt;chan = chan的时候cpu1正好执行完了wakeup，这会导致进程A实际没被唤醒会一直睡下去。加锁保证了进程还没“成功入睡”之前禁止被唤醒。</p>
-<p>（2）、有一个复杂情况：如果 lk 和 p-&gt;lock 是同一个锁，如果 sleep 仍试图获取 p-&gt;lock， 就会和自己死锁。但是如果调用 sleep 的进程已经持有 p-&gt;lock，那么它就不需要再做任何 事情来避免错过一个并发的 wakeup。**这样的情况发生在，wait (kernel/proc.c:582)调用 sleep 并持有 p-&gt;lock 时。 **</p>
+<p>（2）、有一个复杂情况：如果 lk 和 p-&gt;lock 是同一个锁，如果 sleep 仍试图获取 p-&gt;lock， 就会和自己死锁。但是如果调用 sleep 的进程已经持有 p-&gt;lock，那么它就不需要再做任何 事情来避免错过一个并发的 wakeup。<strong>这样的情况发生在，wait (kernel/proc.c:582)调用 sleep 并持有 p-&gt;lock 时。 </strong></p>
 <p>（3）、在sleep里面发现当前cpu拿到了进程锁，然后去调度其他进程，那么会不会出现一个问题，当前cpu因为没用释放进程锁导致中断被关闭了，那么它手动执行了sched调度了一次进程，但是由于定时器中断被关闭，所以当前cpu调度完一次之后永远无法调度下一个进程呢？</p>
-<p>​	实际上不会，因为顺着代码找下去会发现当cpu返回调度函数scheduler()上下文的时候会执行一个解锁操作（参考9.3的跨进程加解锁），并且scheduler在每次执行的时候都会开中断。</p>
+<p>　　实际上不会，因为顺着代码找下去会发现当cpu返回调度函数scheduler()上下文的时候会执行一个解锁操作（参考9.3的跨进程加解锁），并且scheduler在每次执行的时候都会开中断。</p>
 <p>（4）、为什么sleep的传入参数需要传入当前持有的锁，并且要将其在sleep中释放。<code>void sleep(void *chan, struct spinlock *lk)</code></p>
-<p>​	因为如果不释放的话，会导致睡眠中的进程持锁，而其他进程自旋等待拿锁，从而出现死锁现象。</p>
+<p>　　因为如果不释放的话，会导致睡眠中的进程持锁，而其他进程自旋等待拿锁，从而出现死锁现象。</p>
 <ul>
 <li>wakeup():</li>
 </ul>
@@ -2715,7 +2715,7 @@
 <span class="source-row" data-line="11"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="12"><span class="source-text">}</span></span>
 </code></pre></figure><p>可以看出wakeup在修改进程属性的时候也要进行加锁解锁操作，如果sleep没有修改好p-&gt;state，那么wakeup是绝对不会有机会唤醒它的。</p>
-<h2 id="s45"><span class="section-no">8.6</span> 管道读写</h2>
+<h2 id="s45"><span class="section-no">9.6</span> 管道读写</h2>
 <p>写管道：</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　27 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//addr为用户空间要写入管道的数据</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">pipewrite</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pipe *pi, uint64 addr, <span class="hljs-type">int</span> n)</span></span></span>
@@ -2776,7 +2776,7 @@
 <p>2、对于大数据，管道一次不能全部传输完成，管道先让读管道进程睡眠等待写管道进程写入完成唤醒其读取；由于数据量过大，写管道进程一次写入部分数据之后需要睡眠并且唤醒读管道进程读取管道数据。</p>
 <p>3、管道的写端会不写满不罢休，会无限睡眠唤醒来等待用户传输的数据写完；而管道的读取端只会在管道为空且读端开启的时候睡眠等待读取端写入，如果管道里面有数据那么他会直接读取（不管读取多少数据）然后结束本次读取操作，返回读取到的字节数。用户程序需要手动循环调用管道读取函数来保证数据被全部读取完毕。</p>
 <p>4、之所以管道读端不设计为不读完不罢休是因为①、管道是流式结构，数据只能被读取一次，可能有多个进程读取一个管道所以每个进程都只能读取到写端数据的一部分，永远无法满足读取到n个数据的情况。②、如果写端出现意外没有写入n个数据，那么读端会因为读取不到n个数据而无限睡眠下去。读进程受写进程干扰，不符合进程之间相互独立的设计理念。</p>
-<h2 id="s46"><span class="section-no">8.7</span> wait，exit，kill</h2>
+<h2 id="s46"><span class="section-no">9.7</span> wait，exit，kill</h2>
 <p>（1）、wait等待回收子进程</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　57 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">//addr表示用户的传入参数用表获取子进程的退出原因</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-type">int</span> <span class="hljs-title function_">wait</span><span class="hljs-params">(uint64 addr)</span></span></span>
@@ -2927,7 +2927,7 @@
 <li>不同的进程可能并发在文件系统上运行，所以文件系统代码必须协调维护每一个临 界区。</li>
 <li>访问磁盘的速度比访问内存的速度要慢几个数量级，所以文件系统必须维护缓存， 用于缓存常用块。</li>
 </ul>
-<h2 id="s48"><span class="section-no">9.1</span> 概述</h2>
+<h2 id="s48"><span class="section-no">10.1</span> 概述</h2>
 <p>1、文件系统分层</p>
 <p><img src="xv6%20book.assets/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%88%86%E5%B1%82.png" alt="文件系统分层" loading="lazy"></p>
 <ul>
@@ -2968,7 +2968,7 @@
 <li>这里有25个bitmap块那么数据块不应该是25 * 1024 * 8吗？</li>
 </ul>
 <p>其实是现有磁盘再有bitmap，磁盘一共就那些数据块，超出的bitmap位会被置1，防止被误使用</p>
-<h2 id="s49"><span class="section-no">9.2</span> 缓冲层</h2>
+<h2 id="s49"><span class="section-no">10.2</span> 缓冲层</h2>
 <p>1、buffer缓冲有两项工作</p>
 <p>(1)同步访问磁盘块，以确保磁盘块在内存中只有一个buffer 缓存，并且一次只有一个内核线程能使用该 buffer 缓存例如两个内核线程同时往缓存区里写数据会导致数据覆盖等错误。</p>
 <p>(2)缓存使用较多的块，这样它们就不需要从慢速磁盘中重新读取。</p>
@@ -3107,11 +3107,11 @@
 <span class="source-row" data-line="10"><span class="source-text">}</span></span>
 </code></pre></figure><p>总结：缓存池里面维护着一张双向循环缓存块链表，对应最近使用的缓存块会放在head结点之后，最不常用的缓存块放在head结点之前也就是链表的最后一个结点。线程往磁盘块里读写数据前都需要对对应的缓存块加锁，并且在读写完成之后调用brelse对其解锁，如果“”时机合适”就将这个缓存块插入到head结点之后。</p>
 <p>注意：一个磁盘块最多只能映射一个缓冲块，如果每次要使用同一个磁盘块的时候都将其映射到一个缓存块上那么对于频繁使用的磁盘块会映射多个缓存块，但是链表里缓存块就那么多，会很快被使用完导致panic。同时如果映射多个缓存块会导致多线程同时操作同一个磁盘块出现错误，相当于锁没用了。所以xv6使用了refcnt来记录当前有多少个线程在等待使用这个缓存块，保证了磁盘块和缓存块之间相互一一映射的关系。只有当没有线程使用的时候才能将这个缓存块映射给其他磁盘块。</p>
-<h2 id="s50"><span class="section-no">9.3</span> 日志层</h2>
-<p>​	Xv6 通过简单的日志系统来解决文件系统操作过程中崩溃带来的问题。什么是崩溃：比如写文件需要写inode块+位图块+磁盘数据块，如果再写完inode块之后还没写位图块的时候断电了，显示inode已经分配了这部分磁盘数据块，但是位图块显示这一部分磁盘数据块还是可用的，那么下一次文件操作可能将这些磁盘数据块分配给其他inode，导致文件系统崩溃。</p>
-<p>​	xv6 的系统调用不直接写磁盘上的文件系统数据结构。相反，它将写入的数据记录在磁盘上的日志中。一旦系统调用记录了全部的写入数据，<strong>它就会在磁盘上写一个特殊的提交记录，表明该日志包含 了一个完整的操作</strong>。这时，系统调用就会将日志中的写入数据写到磁盘上相应的位置。**在执行完成后，系统调用将磁盘上的日志清除。 **</p>
-<p>​	如果系统崩溃并重启，文件系统会在启动过程中恢复自己。如果日志被标记为包含一个完整的操作，那么恢复代码就会将写入的内容复制到它们在磁盘文件系统中的相应位置。如果日志未被标记为包含完整的操作，则恢复代码将忽略并清除该日志。</p>
-<h3 id="s-9-3-1"><span class="section-no">9.3.1</span> 日志层设计</h3>
+<h2 id="s50"><span class="section-no">10.3</span> 日志层</h2>
+<p>　　Xv6 通过简单的日志系统来解决文件系统操作过程中崩溃带来的问题。什么是崩溃：比如写文件需要写inode块+位图块+磁盘数据块，如果再写完inode块之后还没写位图块的时候断电了，显示inode已经分配了这部分磁盘数据块，但是位图块显示这一部分磁盘数据块还是可用的，那么下一次文件操作可能将这些磁盘数据块分配给其他inode，导致文件系统崩溃。</p>
+<p>　　xv6 的系统调用不直接写磁盘上的文件系统数据结构。相反，它将写入的数据记录在磁盘上的日志中。一旦系统调用记录了全部的写入数据，<strong>它就会在磁盘上写一个特殊的提交记录，表明该日志包含 了一个完整的操作</strong>。这时，系统调用就会将日志中的写入数据写到磁盘上相应的位置。<strong>在执行完成后，系统调用将磁盘上的日志清除。 </strong></p>
+<p>　　如果系统崩溃并重启，文件系统会在启动过程中恢复自己。如果日志被标记为包含一个完整的操作，那么恢复代码就会将写入的内容复制到它们在磁盘文件系统中的相应位置。如果日志未被标记为包含完整的操作，则恢复代码将忽略并清除该日志。</p>
+<h3 id="s-9-3-1"><span class="section-no">10.3.1</span> 日志层设计</h3>
 <ul>
 <li>日志由一个header块和许多日志块组成。logheader里面存放着本次事物要的块数量n，以及待修改的磁盘数据块编号（目标数据区的块号不是日志块的块号）block[LOGSIZE]只有前n个有效。</li>
 </ul>
@@ -3132,8 +3132,8 @@
 </ul>
 <p><strong>总结：日志层的设计保证了写磁盘块的原子性，要么就是成功将所有内容都写入要么就是全部不写，不会出现写一半的情况导致文件系统崩溃。比如对日志层的写入在写到一半的时候崩溃了，那么他的n是0，开机之后默认不会恢复磁盘数据块。</strong></p>
 <p>数据是从内存到磁盘的日志层，再从磁盘的日志层到磁盘的目标数据块。</p>
-<h3 id="s-9-3-2"><span class="section-no">9.3.2</span> 源码分析</h3>
-<h4 id="s-9-3-2-1"><span class="section-no">9.3.2.1</span> 文件系统调用的一般用法</h4>
+<h3 id="s-9-3-2"><span class="section-no">10.3.2</span> 源码分析</h3>
+<h4 id="s-9-3-2-1"><span class="section-no">10.3.2.1</span> 文件系统调用的一般用法</h4>
 <p>①、一次系统调用流程：</p>
 <p>begin_op();</p>
 <p>......</p>
@@ -3143,8 +3143,8 @@
 <p>......</p>
 <p>end_op();</p>
 <p>注意：1、一次文件系统调用可以写多个块，要调用多次bread和log_write所以中间的......可能是循环操作。</p>
-<p>​	2、可能会出现有多个文件系统调用同时写日志块，那么需要判断当前剩余日志块支持多少个文件系统调用。通过		begin_op判断。</p>
-<p>​	3、事件的提交时机是当前活跃的文件系统调用数为0，由end_op完成。</p>
+<p>　　2、可能会出现有多个文件系统调用同时写日志块，那么需要判断当前剩余日志块支持多少个文件系统调用。通过		begin_op判断。</p>
+<p>　　3、事件的提交时机是当前活跃的文件系统调用数为0，由end_op完成。</p>
 <p>​</p>
 <p>（1）、日志结构体</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　14 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">logheader</span> {</span></span></span>
@@ -3238,9 +3238,9 @@
 <span class="source-row" data-line="26"><span class="source-text">    release(&amp;<span class="hljs-built_in">log</span>.lock);</span></span>
 <span class="source-row" data-line="27"><span class="source-text">  }</span></span>
 <span class="source-row" data-line="28"><span class="source-text">}</span></span>
-</code></pre></figure><p>​	该函数在每个文件系统调用结束后都会执行一次，如果当前文件系统调用是现存的最后一个文件系统调用，那么会通过commit()来提交事件；如果当前文件系统调用不是最后一个文件系统调用那么就将文件系统调用数--，并且唤醒以下begin_op里面正在睡眠等待的文件系统调用**（这里需要唤醒是因为我们之前是保险操作，都是按照文件系统调用能写的最大块数来计算日志块的，实际上可能文件系统调用写不了那么多，所以需要唤醒一下使得每次事件提交的日志块数尽量多来提高效率）。**</p>
-<p>​	同时要注意提交的时候当前文件系统调用不能持有锁，因为提交是写磁盘的日志块，耗时相当长，如果持有锁会阻塞程序运行</p>
-<h4 id="s-9-3-2-2"><span class="section-no">9.3.2.2</span> 事件提交</h4>
+</code></pre></figure><p>　　该函数在每个文件系统调用结束后都会执行一次，如果当前文件系统调用是现存的最后一个文件系统调用，那么会通过commit()来提交事件；如果当前文件系统调用不是最后一个文件系统调用那么就将文件系统调用数--，并且唤醒以下begin_op里面正在睡眠等待的文件系统调用<strong>（这里需要唤醒是因为我们之前是保险操作，都是按照文件系统调用能写的最大块数来计算日志块的，实际上可能文件系统调用写不了那么多，所以需要唤醒一下使得每次事件提交的日志块数尽量多来提高效率）。</strong></p>
+<p>　　同时要注意提交的时候当前文件系统调用不能持有锁，因为提交是写磁盘的日志块，耗时相当长，如果持有锁会阻塞程序运行</p>
+<h4 id="s-9-3-2-2"><span class="section-no">10.3.2.2</span> 事件提交</h4>
 <p>commit()（操作磁盘）分为四个阶段：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　10 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">commit</span><span class="hljs-params">()</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">{</span></span>
@@ -3304,7 +3304,7 @@
 <span class="source-row" data-line="19"><span class="source-text">}</span></span>
 </code></pre></figure><p>注意：这里recovering，对于正常的提交这里的recovering传入0，需要bunpin（log_write的时候对其bpin过）；对于initlog（恢复文件系统）里面调用该函数，recovering应该为1，因为由于崩溃过那么重启的时候buf里的refcnt应该为0，这个时候如果执行bunpin多进行了一次refcnt--反而会出错。</p>
 <p>④、后续将log.n置为0，表示磁盘的日志层里面的数据块已经全部写到文件系统里面了。然后再调用write_head()将头部信息写到磁盘日志层里去。后续开机的时候会自动检测磁盘日志层里面的n判断文件系统是否成功写入。</p>
-<h4 id="s-9-3-2-3"><span class="section-no">9.3.2.3</span> 开机检测恢复文件系统</h4>
+<h4 id="s-9-3-2-3"><span class="section-no">10.3.2.3</span> 开机检测恢复文件系统</h4>
 <p>1、initlog：</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　14 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">void</span> <span class="hljs-title function_">initlog</span><span class="hljs-params">(<span class="hljs-type">int</span> dev, <span class="hljs-keyword">struct</span> superblock *sb)</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">{</span></span>
@@ -3341,7 +3341,7 @@
 <span class="source-row" data-line="17"><span class="source-text">  write_head(); <span class="hljs-comment">// clear the log 将n写入磁盘</span></span></span>
 <span class="source-row" data-line="18"><span class="source-text">}</span></span>
 </code></pre></figure><p>开机恢复文件系统，开机后会去读取磁盘上日志层的head块，判断n是否为0.如果不为0则将日志层里的所有数据拷贝到磁盘目标块上。也就是说n不为0只有一种情况就是数据从磁盘的日志层迁移到磁盘的目标数据块上出错了，这种情况可以恢复。如果是在写日志层的时候出错那么开机之后无法恢复文件系统因为最后一步才写n，没写完n=0</p>
-<h2 id="s51"><span class="section-no">9.4</span> 磁盘块分配（bitmap）</h2>
+<h2 id="s51"><span class="section-no">10.4</span> 磁盘块分配（bitmap）</h2>
 <p>1、balloc()：从磁盘上分配一个空闲块，更新bitmap，并返回其块编号。</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　38 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">static</span> uint <span class="hljs-title function_">balloc</span><span class="hljs-params">(uint dev)</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">{</span></span>
@@ -3397,9 +3397,9 @@
 <span class="source-row" data-line="13"><span class="source-text">  log_write(bp);					<span class="hljs-comment">//将这个修改过的位图块标记到log的header块里</span></span></span>
 <span class="source-row" data-line="14"><span class="source-text">  brelse(bp);						<span class="hljs-comment">//释放缓冲区</span></span></span>
 <span class="source-row" data-line="15"><span class="source-text">}</span></span>
-</code></pre></figure><h2 id="s52"><span class="section-no">9.5</span> inode层</h2>
+</code></pre></figure><h2 id="s52"><span class="section-no">10.5</span> inode层</h2>
 <p>术语 inode 有两种相关的含义。1、它可能指的是磁盘上的数据结构，其中包含了文件的大小和数据块号的列表；2、inode 可能指的是内存中的 inode，它包含了磁盘上 inode 的副本以及内核中需要的其他信息。</p>
-<h3 id="s-9-5-1"><span class="section-no">9.5.1</span> 磁盘上的dinode</h3>
+<h3 id="s-9-5-1"><span class="section-no">10.5.1</span> 磁盘上的dinode</h3>
 <p>磁盘上一个inode结构体占64个字节，<strong>每一个磁盘上的dinode都有一个编号</strong>可以准确计算出第n个dinode的位置为32 + n * 64/1024</p>
 <p>其结构体包含以下部分：</p>
 <p><img src="xv6%20book.assets/%E7%A3%81%E7%9B%98%E4%B8%8Ainode%E7%BB%93%E6%9E%84%E4%BD%93.png" alt="磁盘上inode结构体" loading="lazy"></p>
@@ -3412,7 +3412,7 @@
 </ul>
 <p>直接块address1~12：存放磁盘数据块的块编号，每一个都是4字节（32位）意味着磁盘大小是2^32个块，文件的前12KB（12*1024）数据可以通过直接块来直接获取，磁盘的块大小是1024字节</p>
 <p>间接块：里面存放着256个磁盘块的块编号（1024/4），所有可以寻找到256KB的文件数据。</p>
-<h3 id="s-9-5-2"><span class="section-no">9.5.2</span> 内存里的inode</h3>
+<h3 id="s-9-5-2"><span class="section-no">10.5.2</span> 内存里的inode</h3>
 <p>（1）、结构体inode是对磁盘上dinode的拷贝</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　15 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">// in-memory copy of an inode</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">inode</span> {</span></span></span>
@@ -3508,7 +3508,7 @@
 <span class="source-row" data-line="30"><span class="source-text"></span></span>
 </code></pre></figure><ul>
 <li>可以看出iget是用于寻找特定磁盘设备上的inode的，如果该inode已经在缓存里面了，返回inode，如果没有则返回初始化后的空inode缓存项（需后续加载磁盘数据）。</li>
-<li>①、iget()返回的 inode 指针在调用 iput()之前都是有效的；inode 不会被删除，指针所引用的内存也不会被另一个 inode 重新使用。②、iget()提供了对 inode 的非独占性访问，因此可以有许多指针指向同一个 inode。③、文件系统代码中的许多部分都依赖于 iget()的这种行为，既 是为了保持对 inode 的长期引用(如打开的文件和当前目录)，**也是为了防止竞争，同时避免在操作多个 inode 的代码中出现死锁(如路径名查找)。 **</li>
+<li>①、iget()返回的 inode 指针在调用 iput()之前都是有效的；inode 不会被删除，指针所引用的内存也不会被另一个 inode 重新使用。②、iget()提供了对 inode 的非独占性访问，因此可以有许多指针指向同一个 inode。③、文件系统代码中的许多部分都依赖于 iget()的这种行为，既 是为了保持对 inode 的长期引用(如打开的文件和当前目录)，<strong>也是为了防止竞争，同时避免在操作多个 inode 的代码中出现死锁(如路径名查找)。 </strong></li>
 </ul>
 <p>①、因为只要调用iput的时候ref不是1那么就不会删除inode，且iget里面也只会寻找ref=0的inode来重新加载。</p>
 <p>②、iget只是在遍历的时候只加了缓存池的锁，并没有需要获取inode的睡眠锁，指针指向inode不需要一直持有睡眠锁，所以允许有多个指针指向这个inode，只有在读取和修改inode的数据的时候才需要短暂的持有inode的睡眠锁。</p>
@@ -3573,7 +3573,7 @@
 <span class="source-row" data-line="6"><span class="source-text">  releasesleep(&amp;ip-&gt;lock);</span></span>
 <span class="source-row" data-line="7"><span class="source-text">}</span></span>
 <span class="source-row" data-line="8"><span class="source-text"></span></span>
-</code></pre></figure><h3 id="s-9-5-3"><span class="section-no">9.5.3</span> 源码分析</h3>
+</code></pre></figure><h3 id="s-9-5-3"><span class="section-no">10.5.3</span> 源码分析</h3>
 <p>1、ialloc函数：</p>
 <p>创建文件时为其分配一个磁盘上的dinode，并返回对应的内存inode。内存的inode只包含这个dinode所在的设备号和其在磁盘上的编号，其他属性还需后续添加。</p>
 <ul>
@@ -3644,7 +3644,7 @@
 <span class="source-row" data-line="19"><span class="source-text">  brelse(bp);			<span class="hljs-comment">//释放缓冲区</span></span></span>
 <span class="source-row" data-line="20"><span class="source-text">}</span></span>
 </code></pre></figure><p>3、bmap：将文件的逻辑块bn（文件的第几块）映射到磁盘的物理块上，并返回对应的物理块号。</p>
-<p>​	如果文件的逻辑块没有映射（如第一次操作文件），balloc会分配一个空闲的物理块；如果文件的逻辑块映射了（比如修改文件）那么会返回对应已经映射了的物理块号。</p>
+<p>　　如果文件的逻辑块没有映射（如第一次操作文件），balloc会分配一个空闲的物理块；如果文件的逻辑块映射了（比如修改文件）那么会返回对应已经映射了的物理块号。</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　33 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-type">static</span> uint <span class="hljs-title function_">bmap</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *ip, uint bn)</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text">{</span></span>
 <span class="source-row" data-line="3"><span class="source-text">  uint addr, *a;</span></span>
@@ -3808,25 +3808,25 @@
 <span class="source-row" data-line="10"><span class="source-text">  st-&gt;size = ip-&gt;size;</span></span>
 <span class="source-row" data-line="11"><span class="source-text">}</span></span>
 <span class="source-row" data-line="12"><span class="source-text"></span></span>
-</code></pre></figure><h3 id="s-9-5-4"><span class="section-no">9.5.4</span> inode崩溃</h3>
-<p>​	崩溃发生在 iput()中是相当棘手的。当文件的链接数降到零时，iput()不会立即截断一个文件，因为一些进程可能仍然在内存中持有对 inode 的引用：一个进程可能仍然在对文件进行读写，因为它成功地打开了 inode。但是，如果崩溃发生在该文件的最后一个文件描述符释放时，那么该文件将被标记为已在磁盘上分配，但没有目录项指向它。</p>
-<p>​	文件系统处理这种情况的方法有两种。简单的解决方法是，是在重启后的恢复时，文件 系统会扫描整个文件系统，寻找那些被标记为已分配的文件，但没有指向它们的目录项。如果有这样的文件存在，那么就可以释放这些文件。  第二种解决方案不需要扫描文件系统。在这个解决方案中，文件系统在磁盘上（例如， 在 superblock 中）记录链接数为 0 但引用数不为 0 的文件的 inode 的 inumber。如果文件系统在其引用计数达到 0 时删除该文件 。当文件的引用数为 0 时，文件系统会删除该文件，同时它更新磁盘上的列表，从列表中删除该 inode。恢复时，文件系统会释放列表中的任何文件。</p>
-<p>​	Xv6 没有实现这两种解决方案，这意味着 inode 可能会在磁盘上被标记分配，即使它们不再使用。这意味着随着时间的推移，xv6 可能会面临磁盘空间耗尽的风险。</p>
-<h3 id="s-9-5-5"><span class="section-no">9.5.5</span> inode的引用计数和锁定</h3>
+</code></pre></figure><h3 id="s-9-5-4"><span class="section-no">10.5.4</span> inode崩溃</h3>
+<p>　　崩溃发生在 iput()中是相当棘手的。当文件的链接数降到零时，iput()不会立即截断一个文件，因为一些进程可能仍然在内存中持有对 inode 的引用：一个进程可能仍然在对文件进行读写，因为它成功地打开了 inode。但是，如果崩溃发生在该文件的最后一个文件描述符释放时，那么该文件将被标记为已在磁盘上分配，但没有目录项指向它。</p>
+<p>　　文件系统处理这种情况的方法有两种。简单的解决方法是，是在重启后的恢复时，文件 系统会扫描整个文件系统，寻找那些被标记为已分配的文件，但没有指向它们的目录项。如果有这样的文件存在，那么就可以释放这些文件。  第二种解决方案不需要扫描文件系统。在这个解决方案中，文件系统在磁盘上（例如， 在 superblock 中）记录链接数为 0 但引用数不为 0 的文件的 inode 的 inumber。如果文件系统在其引用计数达到 0 时删除该文件 。当文件的引用数为 0 时，文件系统会删除该文件，同时它更新磁盘上的列表，从列表中删除该 inode。恢复时，文件系统会释放列表中的任何文件。</p>
+<p>　　Xv6 没有实现这两种解决方案，这意味着 inode 可能会在磁盘上被标记分配，即使它们不再使用。这意味着随着时间的推移，xv6 可能会面临磁盘空间耗尽的风险。</p>
+<h3 id="s-9-5-5"><span class="section-no">10.5.5</span> inode的引用计数和锁定</h3>
 <ul>
 <li>那些函数会使得inode的引用计数++呢？</li>
 </ul>
 <p>对于返回类型是inode指针的函数都会使得inode的引用计数++。</p>
-<p>核心函数分类：
-路径解析：namei、nameiparent；
-创建 / 分配：create、ialloc；
-引用复制：idup；
+<p>核心函数分类：<br>
+路径解析：namei、nameiparent；<br>
+创建 / 分配：create、ialloc；<br>
+引用复制：idup；<br>
 目录查找：dirlookup、dirent2ip；</p>
 <ul>
 <li>只有create函数解锁后返回的inode会持有锁。</li>
 </ul>
-<h2 id="s53"><span class="section-no">9.6</span> 目录层</h2>
-<p>​	目录文件和普通文件类似，只不过其对应的inode.type是T_DIR。目录文件里面存放的是一条条目录项（entry）。每一个条目是一个 dirent 结构体它包含一个名称和一个inode号（其中inode编号占据2字节，inode对应的文件名占14字节）。inode 号为 0 的目录项是空闲的。对应文件名较短的文件会以null结尾（0）</p>
+<h2 id="s53"><span class="section-no">10.6</span> 目录层</h2>
+<p>　　目录文件和普通文件类似，只不过其对应的inode.type是T_DIR。目录文件里面存放的是一条条目录项（entry）。每一个条目是一个 dirent 结构体它包含一个名称和一个inode号（其中inode编号占据2字节，inode对应的文件名占14字节）。inode 号为 0 的目录项是空闲的。对应文件名较短的文件会以null结尾（0）</p>
 <p>（1）、dirlookup函数：在目录文件中搜索给定文件名的条目，找到了返回待查找文件对应的inode指针，并将该文件目录项在目录文件中的偏移传递给poff；没找到返回0（null）。</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　27 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">// Look for a directory entry in a directory.</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-comment">// If found, set *poff to byte offset of entry.</span></span></span>
@@ -3889,8 +3889,8 @@
 <span class="source-row" data-line="30"><span class="source-text">}</span></span>
 <span class="source-row" data-line="31"><span class="source-text"></span></span>
 </code></pre></figure><p>注意：函数中没有<code>lock/unlock</code>操作，说明<strong>调用者必须在调用<code>dirlink</code>前锁定<code>dp</code></strong></p>
-<p>​	strncpy会截断超过DIRSIZ的文件名，且不会自动加\0（内核中目录项的name是固定长度，无需字符串结束符）。</p>
-<h2 id="s54"><span class="section-no">9.7</span> 路径层</h2>
+<p>　　strncpy会截断超过DIRSIZ的文件名，且不会自动加\0（内核中目录项的name是固定长度，无需字符串结束符）。</p>
+<h2 id="s54"><span class="section-no">10.7</span> 路径层</h2>
 <p>1、skipelem函数：从路径字符串中提取单个路径元素，清理多余的 '/'，返回剩余路径指针</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　46 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-comment">// 参数：</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-comment">//   path: 输入的路径字符串（如 &quot;//a/b//c&quot;），函数会逐步推进指针</span></span></span>
@@ -4003,7 +4003,7 @@
 <span class="source-row" data-line="61"><span class="source-text">}</span></span>
 </code></pre></figure><ul>
 <li>每次执行到<code>  while((path = skipelem(path, name)) != 0)</code>的时候，当前ip指向的inode为name的父目录，而返回值path为name之后的路径。比如/a/b/c，如果当前ip指向a的inode，那么name就是b ，path是c，在进入while循环之后才会把ip更新为b的inode。</li>
-<li>namex 可能需要很长的时间来完成：它可能会涉及几个磁盘操作，通过遍历路径名得 到的目录的 inode 和目录块（如果它们不在 buffer 缓存中）。Xv6 经过精心设计，如果一个内核线程对 namex 的调用在阻塞在磁盘 I/O 上，另一个内核线程查找不同的路径名可以同时进行。**Namex 分别锁定路径中的每个目录，这样不同目录的查找就可以并行进行。并且在获取下一级目录的锁的时候会提前释放上一级目录的锁，保证每次只持有一个目录的锁防止死锁 **</li>
+<li>namex 可能需要很长的时间来完成：它可能会涉及几个磁盘操作，通过遍历路径名得 到的目录的 inode 和目录块（如果它们不在 buffer 缓存中）。Xv6 经过精心设计，如果一个内核线程对 namex 的调用在阻塞在磁盘 I/O 上，另一个内核线程查找不同的路径名可以同时进行。<strong>Namex 分别锁定路径中的每个目录，这样不同目录的查找就可以并行进行。并且在获取下一级目录的锁的时候会提前释放上一级目录的锁，保证每次只持有一个目录的锁防止死锁 </strong></li>
 </ul>
 <p>3、nameiparent函数：获取路径最后一个文件的父目录文件inode，并获取最后一个文件名</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　4 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-keyword">struct</span> inode* <span class="hljs-title function_">nameiparent</span><span class="hljs-params">(<span class="hljs-type">char</span> *path, <span class="hljs-type">char</span> *name)</span></span></span>
@@ -4017,7 +4017,7 @@
 <span class="source-row" data-line="4"><span class="source-text">  <span class="hljs-type">char</span> name[DIRSIZ];</span></span>
 <span class="source-row" data-line="5"><span class="source-text">  <span class="hljs-keyword">return</span> namex(path, <span class="hljs-number">0</span>, name);</span></span>
 <span class="source-row" data-line="6"><span class="source-text">}</span></span>
-</code></pre></figure><h2 id="s55"><span class="section-no">9.8</span> 文件描述符层</h2>
+</code></pre></figure><h2 id="s55"><span class="section-no">10.8</span> 文件描述符层</h2>
 <p>1、文件结构体file：f</p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　18 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file</span> {</span></span></span>
 <span class="source-row" data-line="2"><span class="source-text"><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> LAB_NET</span></span></span>
@@ -4210,7 +4210,7 @@
 <span class="source-row" data-line="56"><span class="source-text"></span></span>
 <span class="source-row" data-line="57"><span class="source-text"></span></span>
 </code></pre></figure><p>可用看到filewrite会对要写入的数据拆分，保证一次文件系统调用写入的数据大小符合日志要求规范。</p>
-<h2 id="s56"><span class="section-no">9.9</span> system call</h2>
+<h2 id="s56"><span class="section-no">10.9</span> system call</h2>
 <p>1、sys_link函数：编辑目录创建对inode的引用，成功return 0，失败-1</p>
 <p>用户空间函数原型int link(const char*, const char*);	参数0：旧文件路径，参数1：新文件路径</p>
 <figure class="code compact" style="--digits:2ch"><figcaption><span>C　53 行</span><button data-wrap>换行</button><button data-expand>展开</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">uint64 <span class="hljs-title function_">sys_link</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span></span></span>
@@ -4336,7 +4336,7 @@
 </code></pre></figure><ul>
 <li>这里之前不是说硬链接不能是目录吗？为什么unlink可以释放目录？</li>
 </ul>
-<p>​	因为规定是用户不能创建硬链接，在mkdir的时候每个目录文件都会有一个 . 和 .. 的目录项分别指向当前目录的inode和父目录的inode，所以一个目录文件被创建出来之后nlink就为2，且unlink可以释放目录但是需要保证目录里面为空，否则影响其他文件。</p>
+<p>　　因为规定是用户不能创建硬链接，在mkdir的时候每个目录文件都会有一个 . 和 .. 的目录项分别指向当前目录的inode和父目录的inode，所以一个目录文件被创建出来之后nlink就为2，且unlink可以释放目录但是需要保证目录里面为空，否则影响其他文件。</p>
 <ul>
 <li>unlink：是删除硬链接也就算删除目录项，它的目的是将目标文件的父目录的目录项置零。</li>
 </ul>
@@ -4474,7 +4474,7 @@
 </code></pre></figure></div>
 <div class="next"><a href="../../c/xv6-2020/p-lab10%20mmap.html"><small>← 上一篇</small>lab10 mmap</a><a href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html"><small>下一篇 →</small>xv6简历书写</a></div><a class="back" href="index.html">返回 xv6 2020 专栏</a>
 </article>
-<aside class="toc" aria-label="文章导航"><details class="outline" open><summary>本文目录</summary><a href="#s1" data-depth="0" style="--depth:0"><span>1、xv6启动流程</span></a><a href="#s2" data-depth="0" style="--depth:0"><span>2、lab2 system call</span></a><a href="#s3" data-depth="1" style="--depth:1"><span class="toc-no">2.1</span> <span>syscall trace</span></a><a href="#s-2-1-1" data-depth="2" style="--depth:2"><span class="toc-no">2.1.1</span> <span>实验前准备</span></a><a href="#s-2-1-1-1" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.1</span> <span>系统调用流程</span></a><a href="#s-2-1-1-2" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.2</span> <span>user.h / user.spl分析</span></a><a href="#s-2-1-1-3" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.3</span> <span>syscall.c / syscall.h分析</span></a><a href="#s-2-1-2" data-depth="2" style="--depth:2"><span class="toc-no">2.1.2</span> <span>实验代码</span></a><a href="#s4" data-depth="1" style="--depth:1"><span class="toc-no">2.2</span> <span>sysinfo</span></a><a href="#s-2-2-1" data-depth="2" style="--depth:2"><span class="toc-no">2.2.1</span> <span>实验前准备</span></a><a href="#s-2-2-1-1" data-depth="3" style="--depth:3"><span class="toc-no">2.2.1.1</span> <span>copyout解析：</span></a><a href="#s-2-2-1-2" data-depth="3" style="--depth:3"><span class="toc-no">2.2.1.2</span> <span>kernel/kalloc解析</span></a><a href="#s-2-2-2" data-depth="2" style="--depth:2"><span class="toc-no">2.2.2</span> <span>实验代码</span></a><a href="#s5" data-depth="1" style="--depth:1"><span class="toc-no">2.3</span> <span>提交评分</span></a><a href="#s6" data-depth="0" style="--depth:0"><span>3、页表</span></a><a href="#s7" data-depth="1" style="--depth:1"><span class="toc-no">3.1</span> <span>为什么需要页表</span></a><a href="#s8" data-depth="1" style="--depth:1"><span class="toc-no">3.2</span> <span>分页硬件</span></a><a href="#s9" data-depth="1" style="--depth:1"><span class="toc-no">3.3</span> <span>内核地址空间</span></a><a href="#s10" data-depth="1" style="--depth:1"><span class="toc-no">3.4</span> <span>创造一个地址空间</span></a><a href="#s-3-4-1" data-depth="2" style="--depth:2"><span class="toc-no">3.4.1</span> <span>内核页表直接映射部分</span></a><a href="#s-3-4-2" data-depth="2" style="--depth:2"><span class="toc-no">3.4.2</span> <span>内核栈映射的创建</span></a><a href="#s11" data-depth="1" style="--depth:1"><span class="toc-no">3.5</span> <span>进程地址空间</span></a><a href="#s12" data-depth="1" style="--depth:1"><span class="toc-no">3.6</span> <span>code:sbrk</span></a><a href="#s13" data-depth="1" style="--depth:1"><span class="toc-no">3.7</span> <span>关于内核页表和进程页表</span></a><a href="#s14" data-depth="0" style="--depth:0"><span>5、陷入</span></a><a href="#s15" data-depth="1" style="--depth:1"><span class="toc-no">4.1</span> <span>RISK-V的trap机制</span></a><a href="#s16" data-depth="1" style="--depth:1"><span class="toc-no">4.2</span> <span>用户空间的陷入</span></a><a href="#s-4-2-1" data-depth="2" style="--depth:2"><span class="toc-no">4.2.1</span> <span>trampoline和TRAPFRAME的映射分析</span></a><a href="#s-4-2-2" data-depth="2" style="--depth:2"><span class="toc-no">4.2.2</span> <span>RISK-V的ecall/sret指令干了什么</span></a><a href="#s-4-2-3" data-depth="2" style="--depth:2"><span class="toc-no">4.2.3</span> <span>陷入内核和返回用户空间</span></a><a href="#s17" data-depth="1" style="--depth:1"><span class="toc-no">4.3</span> <span>内核空间的陷入</span></a><a href="#s18" data-depth="1" style="--depth:1"><span class="toc-no">4.4</span> <span>系统调用闭环</span></a><a href="#s-4-4-1" data-depth="2" style="--depth:2"><span class="toc-no">4.4.1</span> <span>系统调用流程</span></a><a href="#s-4-4-2" data-depth="2" style="--depth:2"><span class="toc-no">4.4.2</span> <span>Code: Calling system calls</span></a><a href="#s19" data-depth="0" style="--depth:0"><span>6、页错误</span></a><a href="#s20" data-depth="1" style="--depth:1"><span class="toc-no">5.1</span> <span>页错误类型</span></a><a href="#s21" data-depth="1" style="--depth:1"><span class="toc-no">5.2</span> <span>应用场景</span></a><a href="#s22" data-depth="0" style="--depth:0"><span>7、中断和设备驱动</span></a><a href="#s23" data-depth="1" style="--depth:1"><span class="toc-no">6.1</span> <span>平台级中断控制器PLIC</span></a><a href="#s24" data-depth="1" style="--depth:1"><span class="toc-no">6.2</span> <span>uart寄存器</span></a><a href="#s25" data-depth="1" style="--depth:1"><span class="toc-no">6.3</span> <span>控制台输入</span></a><a href="#s-6-3-1" data-depth="2" style="--depth:2"><span class="toc-no">6.3.1</span> <span>shell进程等待读取终端输入</span></a><a href="#s-6-3-2" data-depth="2" style="--depth:2"><span class="toc-no">6.3.2</span> <span>uart向shell转发用终端数据</span></a><a href="#s-6-3-2-1" data-depth="3" style="--depth:3"><span class="toc-no">6.3.2.1</span> <span>控制台初始化（consoleinit）</span></a><a href="#s-6-3-2-2" data-depth="3" style="--depth:3"><span class="toc-no">6.3.2.2</span> <span>devinty()</span></a><a href="#s-6-3-2-3" data-depth="3" style="--depth:3"><span class="toc-no">6.3.2.3</span> <span>uartintr()/consoleintr()</span></a><a href="#s-6-3-2-4" data-depth="3" style="--depth:3"><span class="toc-no">6.3.2.4</span> <span>wakeup唤醒进程</span></a><a href="#s26" data-depth="1" style="--depth:1"><span class="toc-no">6.4</span> <span>控制台输出</span></a><a href="#s-6-4-1" data-depth="2" style="--depth:2"><span class="toc-no">6.4.1</span> <span>用户程序向控制台输出信息（异步）</span></a><a href="#s-6-4-2" data-depth="2" style="--depth:2"><span class="toc-no">6.4.2</span> <span>用户输入回显（同步）</span></a><a href="#s27" data-depth="1" style="--depth:1"><span class="toc-no">6.5</span> <span>控制台输入输出总结</span></a><a href="#s28" data-depth="1" style="--depth:1"><span class="toc-no">6.6</span> <span>设备驱动</span></a><a href="#s29" data-depth="1" style="--depth:1"><span class="toc-no">6.7</span> <span>现代操作系统</span></a><a href="#s30" data-depth="0" style="--depth:0"><span>8、锁</span></a><a href="#s31" data-depth="1" style="--depth:1"><span class="toc-no">7.1</span> <span>竞争现象（race conditions）</span></a><a href="#s32" data-depth="1" style="--depth:1"><span class="toc-no">7.2</span> <span>code：locks</span></a><a href="#s33" data-depth="1" style="--depth:1"><span class="toc-no">7.3</span> <span>栅栏函数（__sync_synchronize）</span></a><a href="#s34" data-depth="1" style="--depth:1"><span class="toc-no">7.4</span> <span>EMSI协议+总线嗅探</span></a><a href="#s35" data-depth="1" style="--depth:1"><span class="toc-no">7.5</span> <span>死锁和加锁顺序</span></a><a href="#s36" data-depth="1" style="--depth:1"><span class="toc-no">7.6</span> <span>锁和中断处理</span></a><a href="#s37" data-depth="1" style="--depth:1"><span class="toc-no">7.7</span> <span>code：usinglock</span></a><a href="#s38" data-depth="1" style="--depth:1"><span class="toc-no">7.8</span> <span>睡眠锁（sleep lock）</span></a><a href="#s39" data-depth="0" style="--depth:0"><span>9、进程调度</span></a><a href="#s40" data-depth="1" style="--depth:1"><span class="toc-no">8.1</span> <span>概念</span></a><a href="#s41" data-depth="1" style="--depth:1"><span class="toc-no">8.2</span> <span>进程调度分析</span></a><a href="#s42" data-depth="1" style="--depth:1"><span class="toc-no">8.3</span> <span>跨进程加锁解锁</span></a><a href="#s43" data-depth="1" style="--depth:1"><span class="toc-no">8.4</span> <span>mycpu()/myproc()</span></a><a href="#s44" data-depth="1" style="--depth:1"><span class="toc-no">8.5</span> <span>sleep()/wakeup()</span></a><a href="#s45" data-depth="1" style="--depth:1"><span class="toc-no">8.6</span> <span>管道读写</span></a><a href="#s46" data-depth="1" style="--depth:1"><span class="toc-no">8.7</span> <span>wait，exit，kill</span></a><a href="#s47" data-depth="0" style="--depth:0"><span>10、文件系统</span></a><a href="#s48" data-depth="1" style="--depth:1"><span class="toc-no">9.1</span> <span>概述</span></a><a href="#s49" data-depth="1" style="--depth:1"><span class="toc-no">9.2</span> <span>缓冲层</span></a><a href="#s50" data-depth="1" style="--depth:1"><span class="toc-no">9.3</span> <span>日志层</span></a><a href="#s-9-3-1" data-depth="2" style="--depth:2"><span class="toc-no">9.3.1</span> <span>日志层设计</span></a><a href="#s-9-3-2" data-depth="2" style="--depth:2"><span class="toc-no">9.3.2</span> <span>源码分析</span></a><a href="#s-9-3-2-1" data-depth="3" style="--depth:3"><span class="toc-no">9.3.2.1</span> <span>文件系统调用的一般用法</span></a><a href="#s-9-3-2-2" data-depth="3" style="--depth:3"><span class="toc-no">9.3.2.2</span> <span>事件提交</span></a><a href="#s-9-3-2-3" data-depth="3" style="--depth:3"><span class="toc-no">9.3.2.3</span> <span>开机检测恢复文件系统</span></a><a href="#s51" data-depth="1" style="--depth:1"><span class="toc-no">9.4</span> <span>磁盘块分配（bitmap）</span></a><a href="#s52" data-depth="1" style="--depth:1"><span class="toc-no">9.5</span> <span>inode层</span></a><a href="#s-9-5-1" data-depth="2" style="--depth:2"><span class="toc-no">9.5.1</span> <span>磁盘上的dinode</span></a><a href="#s-9-5-2" data-depth="2" style="--depth:2"><span class="toc-no">9.5.2</span> <span>内存里的inode</span></a><a href="#s-9-5-3" data-depth="2" style="--depth:2"><span class="toc-no">9.5.3</span> <span>源码分析</span></a><a href="#s-9-5-4" data-depth="2" style="--depth:2"><span class="toc-no">9.5.4</span> <span>inode崩溃</span></a><a href="#s-9-5-5" data-depth="2" style="--depth:2"><span class="toc-no">9.5.5</span> <span>inode的引用计数和锁定</span></a><a href="#s53" data-depth="1" style="--depth:1"><span class="toc-no">9.6</span> <span>目录层</span></a><a href="#s54" data-depth="1" style="--depth:1"><span class="toc-no">9.7</span> <span>路径层</span></a><a href="#s55" data-depth="1" style="--depth:1"><span class="toc-no">9.8</span> <span>文件描述符层</span></a><a href="#s56" data-depth="1" style="--depth:1"><span class="toc-no">9.9</span> <span>system call</span></a></details>
+<aside class="toc" aria-label="文章导航"><details class="outline" open><summary>本文目录</summary><a href="#s1" data-depth="0" style="--depth:0"><span>1、xv6启动流程</span></a><a href="#s2" data-depth="0" style="--depth:0"><span>2、lab2 system call</span></a><a href="#s3" data-depth="1" style="--depth:1"><span class="toc-no">2.1</span> <span>syscall trace</span></a><a href="#s-2-1-1" data-depth="2" style="--depth:2"><span class="toc-no">2.1.1</span> <span>实验前准备</span></a><a href="#s-2-1-1-1" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.1</span> <span>系统调用流程</span></a><a href="#s-2-1-1-2" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.2</span> <span>user.h / user.spl分析</span></a><a href="#s-2-1-1-3" data-depth="3" style="--depth:3"><span class="toc-no">2.1.1.3</span> <span>syscall.c / syscall.h分析</span></a><a href="#s-2-1-2" data-depth="2" style="--depth:2"><span class="toc-no">2.1.2</span> <span>实验代码</span></a><a href="#s4" data-depth="1" style="--depth:1"><span class="toc-no">2.2</span> <span>sysinfo</span></a><a href="#s-2-2-1" data-depth="2" style="--depth:2"><span class="toc-no">2.2.1</span> <span>实验前准备</span></a><a href="#s-2-2-1-1" data-depth="3" style="--depth:3"><span class="toc-no">2.2.1.1</span> <span>copyout解析：</span></a><a href="#s-2-2-1-2" data-depth="3" style="--depth:3"><span class="toc-no">2.2.1.2</span> <span>kernel/kalloc解析</span></a><a href="#s-2-2-2" data-depth="2" style="--depth:2"><span class="toc-no">2.2.2</span> <span>实验代码</span></a><a href="#s5" data-depth="1" style="--depth:1"><span class="toc-no">2.3</span> <span>提交评分</span></a><a href="#s6" data-depth="0" style="--depth:0"><span>3、页表</span></a><a href="#s7" data-depth="1" style="--depth:1"><span class="toc-no">3.1</span> <span>为什么需要页表</span></a><a href="#s8" data-depth="1" style="--depth:1"><span class="toc-no">3.2</span> <span>分页硬件</span></a><a href="#s9" data-depth="1" style="--depth:1"><span class="toc-no">3.3</span> <span>内核地址空间</span></a><a href="#s10" data-depth="1" style="--depth:1"><span class="toc-no">3.4</span> <span>创造一个地址空间</span></a><a href="#s-3-4-1" data-depth="2" style="--depth:2"><span class="toc-no">3.4.1</span> <span>内核页表直接映射部分</span></a><a href="#s-3-4-2" data-depth="2" style="--depth:2"><span class="toc-no">3.4.2</span> <span>内核栈映射的创建</span></a><a href="#s11" data-depth="1" style="--depth:1"><span class="toc-no">3.5</span> <span>进程地址空间</span></a><a href="#s12" data-depth="1" style="--depth:1"><span class="toc-no">3.6</span> <span>code:sbrk</span></a><a href="#s13" data-depth="1" style="--depth:1"><span class="toc-no">3.7</span> <span>关于内核页表和进程页表</span></a><a href="#s14" data-depth="0" style="--depth:0"><span>5、陷入</span></a><a href="#s15" data-depth="1" style="--depth:1"><span class="toc-no">5.1</span> <span>RISK-V的trap机制</span></a><a href="#s16" data-depth="1" style="--depth:1"><span class="toc-no">5.2</span> <span>用户空间的陷入</span></a><a href="#s-4-2-1" data-depth="2" style="--depth:2"><span class="toc-no">5.2.1</span> <span>trampoline和TRAPFRAME的映射分析</span></a><a href="#s-4-2-2" data-depth="2" style="--depth:2"><span class="toc-no">5.2.2</span> <span>RISK-V的ecall/sret指令干了什么</span></a><a href="#s-4-2-3" data-depth="2" style="--depth:2"><span class="toc-no">5.2.3</span> <span>陷入内核和返回用户空间</span></a><a href="#s17" data-depth="1" style="--depth:1"><span class="toc-no">5.3</span> <span>内核空间的陷入</span></a><a href="#s18" data-depth="1" style="--depth:1"><span class="toc-no">5.4</span> <span>系统调用闭环</span></a><a href="#s-4-4-1" data-depth="2" style="--depth:2"><span class="toc-no">5.4.1</span> <span>系统调用流程</span></a><a href="#s-4-4-2" data-depth="2" style="--depth:2"><span class="toc-no">5.4.2</span> <span>Code: Calling system calls</span></a><a href="#s19" data-depth="0" style="--depth:0"><span>6、页错误</span></a><a href="#s20" data-depth="1" style="--depth:1"><span class="toc-no">6.1</span> <span>页错误类型</span></a><a href="#s21" data-depth="1" style="--depth:1"><span class="toc-no">6.2</span> <span>应用场景</span></a><a href="#s22" data-depth="0" style="--depth:0"><span>7、中断和设备驱动</span></a><a href="#s23" data-depth="1" style="--depth:1"><span class="toc-no">7.1</span> <span>平台级中断控制器PLIC</span></a><a href="#s24" data-depth="1" style="--depth:1"><span class="toc-no">7.2</span> <span>uart寄存器</span></a><a href="#s25" data-depth="1" style="--depth:1"><span class="toc-no">7.3</span> <span>控制台输入</span></a><a href="#s-6-3-1" data-depth="2" style="--depth:2"><span class="toc-no">7.3.1</span> <span>shell进程等待读取终端输入</span></a><a href="#s-6-3-2" data-depth="2" style="--depth:2"><span class="toc-no">7.3.2</span> <span>uart向shell转发用终端数据</span></a><a href="#s-6-3-2-1" data-depth="3" style="--depth:3"><span class="toc-no">7.3.2.1</span> <span>控制台初始化（consoleinit）</span></a><a href="#s-6-3-2-2" data-depth="3" style="--depth:3"><span class="toc-no">7.3.2.2</span> <span>devinty()</span></a><a href="#s-6-3-2-3" data-depth="3" style="--depth:3"><span class="toc-no">7.3.2.3</span> <span>uartintr()/consoleintr()</span></a><a href="#s-6-3-2-4" data-depth="3" style="--depth:3"><span class="toc-no">7.3.2.4</span> <span>wakeup唤醒进程</span></a><a href="#s26" data-depth="1" style="--depth:1"><span class="toc-no">7.4</span> <span>控制台输出</span></a><a href="#s-6-4-1" data-depth="2" style="--depth:2"><span class="toc-no">7.4.1</span> <span>用户程序向控制台输出信息（异步）</span></a><a href="#s-6-4-2" data-depth="2" style="--depth:2"><span class="toc-no">7.4.2</span> <span>用户输入回显（同步）</span></a><a href="#s27" data-depth="1" style="--depth:1"><span class="toc-no">7.5</span> <span>控制台输入输出总结</span></a><a href="#s28" data-depth="1" style="--depth:1"><span class="toc-no">7.6</span> <span>设备驱动</span></a><a href="#s29" data-depth="1" style="--depth:1"><span class="toc-no">7.7</span> <span>现代操作系统</span></a><a href="#s30" data-depth="0" style="--depth:0"><span>8、锁</span></a><a href="#s31" data-depth="1" style="--depth:1"><span class="toc-no">8.1</span> <span>竞争现象（race conditions）</span></a><a href="#s32" data-depth="1" style="--depth:1"><span class="toc-no">8.2</span> <span>code：locks</span></a><a href="#s33" data-depth="1" style="--depth:1"><span class="toc-no">8.3</span> <span>栅栏函数（__sync_synchronize）</span></a><a href="#s34" data-depth="1" style="--depth:1"><span class="toc-no">8.4</span> <span>EMSI协议+总线嗅探</span></a><a href="#s35" data-depth="1" style="--depth:1"><span class="toc-no">8.5</span> <span>死锁和加锁顺序</span></a><a href="#s36" data-depth="1" style="--depth:1"><span class="toc-no">8.6</span> <span>锁和中断处理</span></a><a href="#s37" data-depth="1" style="--depth:1"><span class="toc-no">8.7</span> <span>code：usinglock</span></a><a href="#s38" data-depth="1" style="--depth:1"><span class="toc-no">8.8</span> <span>睡眠锁（sleep lock）</span></a><a href="#s39" data-depth="0" style="--depth:0"><span>9、进程调度</span></a><a href="#s40" data-depth="1" style="--depth:1"><span class="toc-no">9.1</span> <span>概念</span></a><a href="#s41" data-depth="1" style="--depth:1"><span class="toc-no">9.2</span> <span>进程调度分析</span></a><a href="#s42" data-depth="1" style="--depth:1"><span class="toc-no">9.3</span> <span>跨进程加锁解锁</span></a><a href="#s43" data-depth="1" style="--depth:1"><span class="toc-no">9.4</span> <span>mycpu()/myproc()</span></a><a href="#s44" data-depth="1" style="--depth:1"><span class="toc-no">9.5</span> <span>sleep()/wakeup()</span></a><a href="#s45" data-depth="1" style="--depth:1"><span class="toc-no">9.6</span> <span>管道读写</span></a><a href="#s46" data-depth="1" style="--depth:1"><span class="toc-no">9.7</span> <span>wait，exit，kill</span></a><a href="#s47" data-depth="0" style="--depth:0"><span>10、文件系统</span></a><a href="#s48" data-depth="1" style="--depth:1"><span class="toc-no">10.1</span> <span>概述</span></a><a href="#s49" data-depth="1" style="--depth:1"><span class="toc-no">10.2</span> <span>缓冲层</span></a><a href="#s50" data-depth="1" style="--depth:1"><span class="toc-no">10.3</span> <span>日志层</span></a><a href="#s-9-3-1" data-depth="2" style="--depth:2"><span class="toc-no">10.3.1</span> <span>日志层设计</span></a><a href="#s-9-3-2" data-depth="2" style="--depth:2"><span class="toc-no">10.3.2</span> <span>源码分析</span></a><a href="#s-9-3-2-1" data-depth="3" style="--depth:3"><span class="toc-no">10.3.2.1</span> <span>文件系统调用的一般用法</span></a><a href="#s-9-3-2-2" data-depth="3" style="--depth:3"><span class="toc-no">10.3.2.2</span> <span>事件提交</span></a><a href="#s-9-3-2-3" data-depth="3" style="--depth:3"><span class="toc-no">10.3.2.3</span> <span>开机检测恢复文件系统</span></a><a href="#s51" data-depth="1" style="--depth:1"><span class="toc-no">10.4</span> <span>磁盘块分配（bitmap）</span></a><a href="#s52" data-depth="1" style="--depth:1"><span class="toc-no">10.5</span> <span>inode层</span></a><a href="#s-9-5-1" data-depth="2" style="--depth:2"><span class="toc-no">10.5.1</span> <span>磁盘上的dinode</span></a><a href="#s-9-5-2" data-depth="2" style="--depth:2"><span class="toc-no">10.5.2</span> <span>内存里的inode</span></a><a href="#s-9-5-3" data-depth="2" style="--depth:2"><span class="toc-no">10.5.3</span> <span>源码分析</span></a><a href="#s-9-5-4" data-depth="2" style="--depth:2"><span class="toc-no">10.5.4</span> <span>inode崩溃</span></a><a href="#s-9-5-5" data-depth="2" style="--depth:2"><span class="toc-no">10.5.5</span> <span>inode的引用计数和锁定</span></a><a href="#s53" data-depth="1" style="--depth:1"><span class="toc-no">10.6</span> <span>目录层</span></a><a href="#s54" data-depth="1" style="--depth:1"><span class="toc-no">10.7</span> <span>路径层</span></a><a href="#s55" data-depth="1" style="--depth:1"><span class="toc-no">10.8</span> <span>文件描述符层</span></a><a href="#s56" data-depth="1" style="--depth:1"><span class="toc-no">10.9</span> <span>system call</span></a></details>
 <details open><summary>xv6 2020 专栏</summary><a class="" href="../../c/xv6-2020/p-lab1%20utilities.html">01　lab1 utilities</a><a class="" href="../../c/xv6-2020/p-lab2%20syscall.html">02　lab2 syscall</a><a class="" href="../../c/xv6-2020/p-lab3%20page%20table.html">03　lab3 page table</a><a class="" href="../../c/xv6-2020/p-lab4%20trap.html">04　lab4 trap</a><a class="" href="../../c/xv6-2020/p-lab5%20lazy%20allocation.html">05　lab5 lazy allocation</a><a class="" href="../../c/xv6-2020/p-lab6%20copy%20on%20write.html">06　lab6 copy on write</a><a class="" href="../../c/xv6-2020/p-lab7%20Multithreading.html">07　lab7 Multithreading</a><a class="" href="../../c/xv6-2020/p-lab8%20lock.html">08　lab8 lock</a><a class="" href="../../c/xv6-2020/p-lab9%20file%20system.html">09　lab9 file system</a><a class="" href="../../c/xv6-2020/p-lab10%20mmap.html">10　lab10 mmap</a><a class="current" href="../../c/xv6-2020/p-xv6%20book.html">11　xv6 book</a><a class="" href="../../c/xv6-2020/p-xv6%E7%AE%80%E5%8E%86%E4%B9%A6%E5%86%99.html">12　xv6简历书写</a></details></aside>
 </div></div></main>
 <footer class="wrap"><span>© 知止不殆</span><a href="#top">回到顶部 ↑</a></footer>

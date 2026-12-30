@@ -28,7 +28,7 @@
 <h3 id="s-1-1-1"><span class="section-no">1.1.1</span> 实验要求</h3>
 <p>先阅读user/uthread.c和user/uthread_switch.S；完善user/uthread.c中的thread_create()和thread_schduler()使得线程能够被正常调度和创建</p>
 <h3 id="s-1-1-2"><span class="section-no">1.1.2</span> 实验思路</h3>
-<p>阅读代码可以发现代码规定了某个进程支持的最大线程数量为4个且每一个线程都有一个自己的线程栈；thread_schedule函数完成线程的调度它用t来遍历所有线程数组，用next_thread表示下一个要切换的线程；它每次调度都会遍历一遍线程数组，寻找处于RUNNABLE状态的线程并调度他，如果要调度的线程是当前线程本身（当前线程执行yield时会把自己的state设置成RUNNABLE)那么就说明当前进程只有一个线程就继续执行当前线程，如果不是那么就需要切换线程。**那么如何切换线程？**这是我们需要做的，代码里面提供了<code>extern void thread_switch(uint64, uint64);</code>（这个函数只是一个申明，他的函数体在汇编程序uthread_switch.S里）是不是很像进程调度里面的swtch。我们仿造进程调度来实现线程调度。</p>
+<p>阅读代码可以发现代码规定了某个进程支持的最大线程数量为4个且每一个线程都有一个自己的线程栈；thread_schedule函数完成线程的调度它用t来遍历所有线程数组，用next_thread表示下一个要切换的线程；它每次调度都会遍历一遍线程数组，寻找处于RUNNABLE状态的线程并调度他，如果要调度的线程是当前线程本身（当前线程执行yield时会把自己的state设置成RUNNABLE)那么就说明当前进程只有一个线程就继续执行当前线程，如果不是那么就需要切换线程。<strong>那么如何切换线程？</strong>这是我们需要做的，代码里面提供了<code>extern void thread_switch(uint64, uint64);</code>（这个函数只是一个申明，他的函数体在汇编程序uthread_switch.S里）是不是很像进程调度里面的swtch。我们仿造进程调度来实现线程调度。</p>
 <p>①、观察进程的<code>swtch(&amp;c-&gt;context, &amp;p-&gt;context);</code>发现它需要保存当前进程的上下文并且切换到下一个进程的上下文。所以我们需要仿造proc.h中为线程结构体添加一个上下文属性<code>struct context</code>然后在uthread_switch.S也参考进程的swtch.S来进行上下文的保存与恢复。至此就将thread_schedule()修改好了。</p>
 <p>②、修改thread_create()，我们知道进程切换是通过swtch函数的ret指令返回到ra寄存器存储的现场的，那么我们创造完一个线程之后就需要将当前线程的context中的ra修改为当前线程回调函数的地址，使得线程调度会去执行线程回调函数，同时别忘记了线程有自己的栈，所以sp也需要求改。并且我们需要先清理一下线程的context所在的物理内存，防止脏数据影响。</p>
 <h3 id="s-1-1-3"><span class="section-no">1.1.3</span> 实验代码</h3>

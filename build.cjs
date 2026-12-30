@@ -1,7 +1,7 @@
 /* 在项目根目录运行 node build.cjs。只读取 notes，在仓库根目录更新静态网页，脚本不联网。 */
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const cfg=require('./settings.json'),h=require('./lib/highlight.cjs');
-const fmt=require('./lib/markdown-it.cjs')({html:false,linkify:false});
+const fmt=require('./lib/markdown-it.cjs')({html:false,linkify:false,breaks:true});
 const root=__dirname, notes=path.join(root,'notes'), output=root;
 const read=p=>fs.readFileSync(p,'utf8').replace(/^\uFEFF/,'');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -24,6 +24,67 @@ function add(rel,content){
   if(files.has(rel))throw Error('输出路径重名 '+rel);
   files.set(rel,Buffer.isBuffer(content)?content:Buffer.from(content));
 }
+// Interpret only a bare line break here. Keep all other raw HTML disabled.
+fmt.inline.ruler.before('html_inline','typora-break',(state,silent)=>{
+  if(state.src[state.pos]!=='<')return false;
+  const match=state.src.slice(state.pos,state.posMax).match(/^<br\s*\/?\s*>/i);
+  if(!match)return false;
+  if(!silent)state.push('hardbreak','br',0);
+  state.pos+=match[0].length;
+  return true;
+});
+// Typora notes frequently put Chinese punctuation right inside the bold
+// markers. Handle those short runs without changing code spans or fences.
+fmt.inline.ruler.before('emphasis','note-emphasis',(state,silent)=>{
+  const {src,pos,posMax}=state;
+  if(src[pos]!=='*')return false;
+  if(/\d/.test(src[pos-1])&&/\d/.test(src[pos+1])){
+    if(!silent)state.pending+='*';
+    state.pos++;
+    return true;
+  }
+  if(!src.startsWith('**',pos)||src[pos-1]==='*')return false;
+  const match=src.slice(pos,posMax).match(/^\*\*([^*\n]+)\*\*(?!\*)/);
+  if(!match||!match[1].trim()||match[1].endsWith('\\'))return false;
+  const text=match[1],after=pos+match[0].length;
+  // Parse every pair in a Chinese paragraph in the same order. Mixing two
+  // pairing strategies can incorrectly bold the gap between adjacent phrases.
+  if(!/\p{Script=Han}/u.test(src)||/^\s/.test(text))return false;
+  if(!silent){
+    const content=[];
+    state.md.inline.parse(text,state.md,state.env,content);
+    state.push('strong_open','strong',1).markup='**';
+    for(const inner of content){inner.level+=state.level;state.tokens.push(inner)}
+    state.push('strong_close','strong',-1).markup='**';
+  }
+  state.pos=after;
+  return true;
+});
+// Keep the author's Chinese numbering and bullet characters. On narrow
+// screens align continuation lines with the text after each marker.
+fmt.core.ruler.after('inline','note-list-lines',state=>{
+  for(const token of state.tokens){
+    if(token.type!=='inline'||!token.content.includes('\n'))continue;
+    const breaks=t=>t.type==='softbreak'||t.type==='hardbreak';
+    if(token.children.some(t=>breaks(t)&&t.level!==0))continue;
+    const result=[];
+    let line=[];
+    function flush(){
+      const prefix=line[0]?.type==='text'&&line[0].content.match(/^(?:\d{1,3}、|[①-⑳]|[•◦]\s)/);
+      if(prefix){
+        const open=new state.Token('note_line_open','span',1);
+        open.attrSet('class',/^[•◦]/.test(prefix[0])?'note-line bullet':'note-line');
+        result.push(open,...line,new state.Token('note_line_close','span',-1));
+      }else result.push(...line);
+      line=[];
+    }
+    for(const child of token.children){
+      if(breaks(child)){flush();result.push(child)}else line.push(child);
+    }
+    flush();
+    token.children=result;
+  }
+});
 // Let markdown-it determine list indentation and code boundaries. Only extend
 // inline image syntax when the normal image rule didn't recognize it.
 fmt.inline.ruler.after('image','typora-image',(state,silent)=>{
@@ -64,7 +125,7 @@ function convert(p,data){
   const tokens=fmt.parse(data,{}),parent=path.join(notes,p.col.name);
   const allowed=/\.(png|jpe?g|gif|svg|webp|avif|bmp)$/i;
   // The first actual level starts at 1, even when a note begins with ##.
-  const parents=[{level:0,children:0,path:[]}];
+  const parents=[{level:0,children:0,last:0,path:[],anchor:[]}];
   let legacyAnchor=0;
   for(let i=0;i<tokens.length;i++){
     const t=tokens[i];
@@ -72,20 +133,25 @@ function convert(p,data){
       const level=Number(t.tag.slice(1));
       while(parents.at(-1).level>=level)parents.pop();
       const parent=parents.at(-1);
-      const serial=[...parent.path,++parent.children];
-      parents.push({level,children:0,path:serial});
       const inline=tokens[i+1];
       const title=inline.children.filter(c=>['text','code_inline','image'].includes(c.type))
         .map(c=>c.content).join('').trim()||inline.content;
-      const numbered=/^(?:\d+(?:\.\d+)*(?:[、．)]|\.(?!\d)|\s)|[一二三四五六七八九十百]+、|第[一二三四五六七八九十百0-9]+[章节篇])/.test(title);
+      const explicit=title.match(/^(\d+(?:\.\d+)*)(?=[、．)]|\.(?!\d)|\s)/)?.[1]||title.match(/^第(\d+)[章节篇]/)?.[1];
+      const numbered=explicit||/^(?:[一二三四五六七八九十百]+、|第[一二三四五六七八九十百]+[章节篇])/.test(title);
+      // Keep public fragment links stable even if a chapter deliberately skips a number.
+      const anchor=[...parent.anchor,++parent.children];
+      parent.last=explicit?Number(explicit.split('.').at(-1)):parent.last+1;
+      const serial=explicit?.includes('.')?explicit.split('.').map(Number):[...parent.path,parent.last];
+      parents.push({level,children:0,last:0,path:serial,anchor});
       const number=numbered?'':serial.join('.');
       // Retain existing links to h1/h2. Subheadings use their own stable paths.
-      const id=level<=2?'s'+(++legacyAnchor):'s-'+serial.join('-');
+      const id=level<=2?'s'+(++legacyAnchor):'s-'+anchor.join('-');
       t.attrSet('id',id);
       t.meta={number};
-      p.toc.push({id,title,number,depth:serial.length-1});
+      p.toc.push({id,title,number,depth:anchor.length-1});
     }
     for (const child of t.children||[]){
+      if(child.type==='text')child.content=child.content.replace(/^\u200b\t/,'　　');
       if(child.type!=='image')continue;
       const src=child.attrGet('src');
       if(/^https?:\/\//i.test(src))continue;

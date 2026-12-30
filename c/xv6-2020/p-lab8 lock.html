@@ -26,11 +26,11 @@
 <div class="prose"><h1 id="s1"><span class="section-no">1</span> locks</h1>
 <h2 id="s2"><span class="section-no">1.1</span> Memory allocator</h2>
 <h3 id="s-1-1-1"><span class="section-no">1.1.1</span> 实验说明</h3>
-<p>程序 user/kalloctest 用于对 xv6 的内存分配器进行压力测试：**三个进程会不断增长和缩小它们的地址空间，从而频繁调用 kalloc和 kfree。**这两个函数都会获取<code>kmem.lock</code>。<code>kalloctest </code>会输出（以 #fetch-and-add 形式）在 <code>acquire </code>函数中为了获取已被其他核心占用的锁而进行的循环次数，该数据适用于 <code>kmem </code>锁以及其他一些锁。<code>acquire </code>中的循环次数可以粗略地反映锁竞争的程度。
-<code>acquire </code>会记录每个锁被调用的次数（即 <code>acquire()</code>）以及尝试获取锁失败而进入自旋的次数（即 #fetch-and-add）。<code>kalloctest </code>会调用一个系统调用，让内核打印 <code>kmem </code>和 <code>bcache</code> 两个锁（本实验重点关注的对象）以及锁竞争最严重的前五个锁的这些统计信息。如果存在锁竞争，那么自旋次数会很大。该系统调用最终返回 <code>kmem </code>和 <code>bcache </code>锁的自旋总次数。
-<code>kalloctest </code>中锁竞争的根本原因在于 <code>kalloc() </code>仅使用一个空闲链表，并由一个锁保护。为消除锁竞争，你需要重新设计内存分配器，避免单一锁和链表。基本思路是为每个 CPU 维护一个空闲链表，每个链表有自己的锁。这样，不同 CPU 上的分配和释放操作可以并行执行，因为它们各自操作独立的链表。
-<strong>主要的挑战在于：当某个 CPU 的空闲链表为空，而另一个 CPU 的链表还有可用内存时，前者必须从后者“偷取”部分内存块。虽然偷取可能会导致锁竞争，但希望这种情况是少数。</strong>
-你的任务是实现 每 CPU 一个空闲链表，并在链表为空时执行“偷取”逻辑。你必须为所有的锁命名以 &quot;kmem&quot; 开头。也就是说，在 initlock 中初始化每个锁时，传入的名字必须以 &quot;kmem&quot; 开头。
+<p>程序 user/kalloctest 用于对 xv6 的内存分配器进行压力测试：<strong>三个进程会不断增长和缩小它们的地址空间，从而频繁调用 kalloc和 kfree。</strong>这两个函数都会获取<code>kmem.lock</code>。<code>kalloctest </code>会输出（以 #fetch-and-add 形式）在 <code>acquire </code>函数中为了获取已被其他核心占用的锁而进行的循环次数，该数据适用于 <code>kmem </code>锁以及其他一些锁。<code>acquire </code>中的循环次数可以粗略地反映锁竞争的程度。<br>
+<code>acquire </code>会记录每个锁被调用的次数（即 <code>acquire()</code>）以及尝试获取锁失败而进入自旋的次数（即 #fetch-and-add）。<code>kalloctest </code>会调用一个系统调用，让内核打印 <code>kmem </code>和 <code>bcache</code> 两个锁（本实验重点关注的对象）以及锁竞争最严重的前五个锁的这些统计信息。如果存在锁竞争，那么自旋次数会很大。该系统调用最终返回 <code>kmem </code>和 <code>bcache </code>锁的自旋总次数。<br>
+<code>kalloctest </code>中锁竞争的根本原因在于 <code>kalloc() </code>仅使用一个空闲链表，并由一个锁保护。为消除锁竞争，你需要重新设计内存分配器，避免单一锁和链表。基本思路是为每个 CPU 维护一个空闲链表，每个链表有自己的锁。这样，不同 CPU 上的分配和释放操作可以并行执行，因为它们各自操作独立的链表。<br>
+<strong>主要的挑战在于：当某个 CPU 的空闲链表为空，而另一个 CPU 的链表还有可用内存时，前者必须从后者“偷取”部分内存块。虽然偷取可能会导致锁竞争，但希望这种情况是少数。</strong><br>
+你的任务是实现 每 CPU 一个空闲链表，并在链表为空时执行“偷取”逻辑。你必须为所有的锁命名以 &quot;kmem&quot; 开头。也就是说，在 initlock 中初始化每个锁时，传入的名字必须以 &quot;kmem&quot; 开头。<br>
 一些提示：</p>
 <ul>
 <li>NCPU 宏定义为 cpu 数目</li>
@@ -138,29 +138,29 @@
 </code></pre></figure><p><img src="lab8%20lock.assets/memory%20allocator%20test.png" alt="memory allocator test" loading="lazy"></p>
 <h2 id="s3"><span class="section-no">1.2</span> Buffer cache</h2>
 <h3 id="s-1-2-1"><span class="section-no">1.2.1</span> 实验说明</h3>
-<p>​	这个作业的后半部分与前半部分是相互独立的；无论你是否完成了前半部分，你都可以进行这一部分的工作，并通过相应的测试。
-​	如果多个进程密集地使用文件系统，它们可能会争用 bcache.lock，这个锁用于保护 kernel/bio.c 中的磁盘块缓存。bcachetest 会创建多个进程反复读取不同的文件，以制造对 bcache.lock 的竞争。
-​	你的任务是修改块缓存的实现，使得在运行 bcachetest 时，所有与块缓存相关的锁的 acquire 循环次数总和接近 0。理想情况下这个总和为 0，但只要总和小于 500 就可以接受。
-​	你需要修改 bget 和 brelse，使得对不同块的并发查找和释放 不太可能在锁上产生冲突（比如：不必都等待 bcache.lock）。但你必须保证每个块最多只缓存一份。
-​	你必须为所有与块缓存相关的锁命名以 &quot;bcache&quot; 开头。也就是说，你在调用 initlock 初始化锁时，传入的锁名要以 &quot;bcache&quot; 开头。
-​	与 kalloc 不同，减少块缓存的锁竞争更具挑战性，因为块缓存是多个进程（从而是多个 CPU）真正共享的。而 kalloc 可以通过为每个 CPU 提供独立的分配器来消除大部分竞争，但这种方法对块缓存并不适用。我们建议你用哈希表来存放缓存块，用每个桶一个锁的方式来查找块号。</p>
+<p>　　这个作业的后半部分与前半部分是相互独立的；无论你是否完成了前半部分，你都可以进行这一部分的工作，并通过相应的测试。<br>
+　　如果多个进程密集地使用文件系统，它们可能会争用 bcache.lock，这个锁用于保护 kernel/bio.c 中的磁盘块缓存。bcachetest 会创建多个进程反复读取不同的文件，以制造对 bcache.lock 的竞争。<br>
+　　你的任务是修改块缓存的实现，使得在运行 bcachetest 时，所有与块缓存相关的锁的 acquire 循环次数总和接近 0。理想情况下这个总和为 0，但只要总和小于 500 就可以接受。<br>
+　　你需要修改 bget 和 brelse，使得对不同块的并发查找和释放 不太可能在锁上产生冲突（比如：不必都等待 bcache.lock）。但你必须保证每个块最多只缓存一份。<br>
+　　你必须为所有与块缓存相关的锁命名以 &quot;bcache&quot; 开头。也就是说，你在调用 initlock 初始化锁时，传入的锁名要以 &quot;bcache&quot; 开头。<br>
+　　与 kalloc 不同，减少块缓存的锁竞争更具挑战性，因为块缓存是多个进程（从而是多个 CPU）真正共享的。而 kalloc 可以通过为每个 CPU 提供独立的分配器来消除大部分竞争，但这种方法对块缓存并不适用。我们建议你用哈希表来存放缓存块，用每个桶一个锁的方式来查找块号。</p>
 <ul>
 <li>
 <p>以下几种情况出现锁冲突是可以接受的：</p>
-<p>①、两个进程同时访问相同的块号。bcachetest 的 test0 不会发生这种情况。
-②、两个进程在缓存中都未命中，同时需要找到一个未被使用的块进行替换。bcachetest 的 test0 也不会发生这种情况。
-③、两个进程访问的块恰好落在相同的哈希桶中（例如，它们的块号哈希到了同一个槽）。bcachetest 的 test0 可能会发生④、这情况，取决于你的设计，但你应尽量调整方案细节来减少这类冲突（比如改变哈希表大小）。
-⑥、bcachetest 的 test1 使用的块比缓存中的块数量多，会触发文件系统中更多的代码路径。</p>
+<p><span class="note-line">①、两个进程同时访问相同的块号。bcachetest 的 test0 不会发生这种情况。</span><br>
+<span class="note-line">②、两个进程在缓存中都未命中，同时需要找到一个未被使用的块进行替换。bcachetest 的 test0 也不会发生这种情况。</span><br>
+<span class="note-line">③、两个进程访问的块恰好落在相同的哈希桶中（例如，它们的块号哈希到了同一个槽）。bcachetest 的 test0 可能会发生④、这情况，取决于你的设计，但你应尽量调整方案细节来减少这类冲突（比如改变哈希表大小）。</span><br>
+<span class="note-line">⑥、bcachetest 的 test1 使用的块比缓存中的块数量多，会触发文件系统中更多的代码路径。</span></p>
 </li>
 <li>
-<p>一些提示
-• 可以使用固定数量的桶，不必动态扩容哈希表。建议使用质数个桶（如 13）以减少哈希冲突；
-• 在哈希表中查找缓存块，以及在缓存中未命中时分配新的缓存块，这两个步骤必须是原子的；
-• 删除维护所有块的全局链表（如 bcache.head 等），而是使用最近一次使用的时间戳（可用 kernel/trap.c 中的 ticks）标记每个块的使用时间。这样可以让 brelse 不再需要获取 bcache 锁，而 bget 可以根据时间戳选择最近最少使用的块；
-• 可以在 bget 中串行化替换逻辑（即查找缓存失败时，选择一个块重新使用的部分）；
-• 某些情况下你可能需要同时持有两个锁；例如，在替换缓存块时可能需要同时持有 bcache.lock 和某个桶的锁。一定要避免死锁；
-• 替换块时，可能需要将 struct buf 从一个桶移动到另一个桶中（因为新块号哈希到了不同的桶）。特别注意一种情况：新旧块可能哈希到了同一个桶 —— 此时一定要注意避免死锁；
-• 调试建议：可以在实现桶锁时暂时保留 bcache 全局锁的 acquire/release 操作（比如放在 bget 的开头和结尾），以串行化整个逻辑；确保逻辑无竞态后，再移除全局锁并处理并发问题。</p>
+<p>一些提示<br>
+<span class="note-line bullet">• 可以使用固定数量的桶，不必动态扩容哈希表。建议使用质数个桶（如 13）以减少哈希冲突；</span><br>
+<span class="note-line bullet">• 在哈希表中查找缓存块，以及在缓存中未命中时分配新的缓存块，这两个步骤必须是原子的；</span><br>
+<span class="note-line bullet">• 删除维护所有块的全局链表（如 bcache.head 等），而是使用最近一次使用的时间戳（可用 kernel/trap.c 中的 ticks）标记每个块的使用时间。这样可以让 brelse 不再需要获取 bcache 锁，而 bget 可以根据时间戳选择最近最少使用的块；</span><br>
+<span class="note-line bullet">• 可以在 bget 中串行化替换逻辑（即查找缓存失败时，选择一个块重新使用的部分）；</span><br>
+<span class="note-line bullet">• 某些情况下你可能需要同时持有两个锁；例如，在替换缓存块时可能需要同时持有 bcache.lock 和某个桶的锁。一定要避免死锁；</span><br>
+<span class="note-line bullet">• 替换块时，可能需要将 struct buf 从一个桶移动到另一个桶中（因为新块号哈希到了不同的桶）。特别注意一种情况：新旧块可能哈希到了同一个桶 —— 此时一定要注意避免死锁；</span><br>
+<span class="note-line bullet">• 调试建议：可以在实现桶锁时暂时保留 bcache 全局锁的 acquire/release 操作（比如放在 bget 的开头和结尾），以串行化整个逻辑；确保逻辑无竞态后，再移除全局锁并处理并发问题。</span></p>
 </li>
 </ul>
 <h3 id="s-1-2-2"><span class="section-no">1.2.2</span> 实验思路</h3>
