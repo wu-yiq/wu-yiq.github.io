@@ -62,14 +62,20 @@ async function sync(ask){
     for(const file of Object.keys(previous))if(!fs.existsSync(file))managed.add(file);
   }
   const entries=git('status','--porcelain=v1','-z','--no-renames','--untracked-files=all').split('\0').filter(Boolean);
-  const paths=[];
+  const paths=[],localImages=[];
   console.log('\n将公开的改动（新增、修改或删除）');
   for(const entry of entries){
     const file=entry.slice(3);
     const removedNote=entry.startsWith(' D')&&sources.some(c=>file.startsWith('notes/'+c.name+'/'))&&/\.(md|png|jpe?g|webp|avif|bmp|svg|gif)$/i.test(file);
     if(managed.has(file)||removedNote){
       paths.push(file);console.log('  '+entry);
+    }else if(entry.startsWith('?? ')&&file.startsWith('notes/')&&/\.(png|jpe?g|webp|avif|bmp|svg|gif)$/i.test(file)){
+      localImages.push(file);
     }else console.log('  [跳过] '+file);
+  }
+  if(localImages.length){
+    console.log('\n另有 '+localImages.length+' 张本地图片未被本次生成的文章按路径引用，已保留在电脑上，不会上传。');
+    if(process.argv.includes('--details'))for(const file of localImages)console.log('  [未引用] '+file);
   }
   if(!paths.length&&!ahead){console.log('没有需要推送的文章改动。');return}
   console.log('\n将上传上面列出的网页、原文和图片。请检查是否包含私人资料。');

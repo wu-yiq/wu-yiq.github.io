@@ -24,23 +24,44 @@ function add(rel,content){
   if(files.has(rel))throw Error('输出路径重名 '+rel);
   files.set(rel,Buffer.isBuffer(content)?content:Buffer.from(content));
 }
-function prepareImages(text){
-  let fence='';
-  return text.split('\n').map(line=>{
-    const m=line.match(/^\s{0,3}(`{3,}|~{3,})/);
-    if(m){if(!fence)fence=m[1];else if(m[1][0]===fence[0]&&m[1].length>=fence.length)fence='';return line;}
-    if(fence||/^(\t|    )/.test(line))return line;
-    const image=(alt,src)=>{
-      src=src.trim().replace(/\\/g,'/').replace(/^<|>$/g,'').replace(/&amp;/g,'&');
-      return '!['+alt.replace(/[[\]]/g,'')+'](<'+src.replace(/ /g,'%20').replace(/>/g,'%3E')+'>)';
-    };
-    return line.replace(/!\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)/g,(m,a,u)=>image(a,u.replace(/\s+["'][^"']*["']$/,'')))
-      .replace(/<img\b[^>]*>/gi,m=>{const src=m.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
-        return src?image(m.match(/\balt\s*=\s*["']([^"']*)["']/i)?.[1]||'插图',src[1]):m;});
-  }).join('\n');
-}
+// Let markdown-it determine list indentation and code boundaries. Only extend
+// inline image syntax when the normal image rule didn't recognize it.
+fmt.inline.ruler.after('image','typora-image',(state,silent)=>{
+  const first=state.src[state.pos];
+  if(first!=='!'&&first!=='<')return false;
+  const rest=state.src.slice(state.pos,state.posMax);
+  let raw,src,alt;
+  if(first==='!'){
+    const match=rest.match(/^!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/);
+    if(!match)return false;
+    [raw,alt,src]=match;
+    src=src.trim().replace(/\s+["'][^"']*["']$/,'').replace(/^<|>$/g,'');
+  }else{
+    const tag=rest.match(/^<img\b(?:[^<>"']|"[^"]*"|'[^']*')*>/i);
+    if(!tag)return false;
+    raw=tag[0];
+    // Parse quoted attributes only. Never emit inline HTML, event handlers or styles.
+    const attrs=new Map();
+    for(const m of raw.matchAll(/\s+([^\s=<>]+)\s*=\s*(["'])(.*?)\2/gs))attrs.set(m[1].toLowerCase(),m[3]);
+    src=attrs.get('src');
+    alt=attrs.get('alt')??'插图';
+  }
+  if(!src)return false;
+  const url=state.md.normalizeLink(src.replace(/\\/g,'/').replace(/&amp;/g,'&'));
+  if(!state.md.validateLink(url))return false;
+  if(!silent){
+    const token=state.push('image','img',0);
+    token.attrs=[['src',url],['alt','']];
+    const text=new state.Token('text','',0);
+    text.content=alt;
+    token.children=[text];
+    token.content=alt;
+  }
+  state.pos+=raw.length;
+  return true;
+});
 function convert(p,data){
-  const tokens=fmt.parse(prepareImages(data),{}),parent=path.join(notes,p.col.name);
+  const tokens=fmt.parse(data,{}),parent=path.join(notes,p.col.name);
   const allowed=/\.(png|jpe?g|gif|svg|webp|avif|bmp)$/i;
   // The first actual level starts at 1, even when a note begins with ##.
   const parents=[{level:0,children:0,path:[]}];

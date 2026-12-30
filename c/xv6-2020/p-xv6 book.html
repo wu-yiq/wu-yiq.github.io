@@ -491,7 +491,7 @@
 </code></pre></figure><ul>
 <li>
 <p>测试：</p>
-<p>![image-20251206122655019](./xv6 book.assets/lab2 sysinfo.png)</p>
+<p><img src="xv6%20book.assets/lab2%20sysinfo.png" alt="image-20251206122655019" loading="lazy"></p>
 </li>
 </ul>
 </li>
@@ -1543,7 +1543,7 @@
 <span class="source-row" data-line="28"><span class="source-text">}</span></span>
 </code></pre></figure><h2 id="s18"><span class="section-no">4.4</span> 系统调用闭环</h2>
 <h3 id="s-4-4-1"><span class="section-no">4.4.1</span> 系统调用流程</h3>
-<p>![系统调用流程](./xv6 book.assets/系统调用流程.jpg)</p>
+<p><img src="xv6%20book.assets/%E7%B3%BB%E7%BB%9F%E8%B0%83%E7%94%A8%E6%B5%81%E7%A8%8B.jpg" alt="系统调用流程" loading="lazy"></p>
 <h3 id="s-4-4-2"><span class="section-no">4.4.2</span> Code: Calling system calls</h3>
 <p>系统调用有时需要将用户空间的数据安全拷贝到内核空间，反之亦然，由于内核页表和用户页表映射不同那么该如何拷贝呢？</p>
 <p>（1）、对于某一些用户传入系统调用的参数的拷贝</p>
@@ -1759,8 +1759,8 @@
 <p>​			②、设置当前核心的内核模式允许接收来自PLIC的中断请求</p>
 <p>​			③、设置当前核心的中断阈值（只有优先级高于阈值的中断请求才会被处理）</p>
 <h2 id="s24"><span class="section-no">6.2</span> uart寄存器</h2>
-<p>![img](./xv6 book.assets/uart寄存器.png)</p>
-<p>![波特率表](./xv6 book.assets/波特率表.png)</p>
+<p><img src="xv6%20book.assets/uart%E5%AF%84%E5%AD%98%E5%99%A8.png" alt="img" loading="lazy"></p>
+<p><img src="xv6%20book.assets/%E6%B3%A2%E7%89%B9%E7%8E%87%E8%A1%A8.png" alt="波特率表" loading="lazy"></p>
 <h2 id="s25"><span class="section-no">6.3</span> 控制台输入</h2>
 <p>流程：</p>
 <p>1、shell进程等待读取终端输入：终端初始化consoleinit()，PLIC初始化 → userinit()加载initcode.s → schedule()调度第一个进程initcode.s → initcode执行exec(“init.c”) → init.c fork一个子进程执行 exec(“sh”) → sh.c执行getcmd() → 系统调用read() → 一系列函数调用 →<strong>consoleread（devsw[]）：读取consoleintr写入环形数组缓冲区的终端数据，并将数据传回用户空间（如果数组没数据，则consoleread睡眠等待（即shell进程睡眠）。</strong>→ 通过read系统调用返回用户空间。</p>
@@ -1831,7 +1831,7 @@
 </ul>
 <p>①、在变量里面存放的都是补码，对于正数补码是它本身，负数则是符号位不变其他位取反+1。</p>
 <p>②、做变量比较等运算的时候，编译器会把补码解析成数值再进行比较计算，解析方式如下：</p>
-<p>&lt;img src=&quot;./xv6 book.assets/补码解析.png&quot; alt=&quot;补码解析&quot; style=&quot;zoom: 50%;&quot; /&gt;</p>
+<p><img src="xv6%20book.assets/%E8%A1%A5%E7%A0%81%E8%A7%A3%E6%9E%90.png" alt="补码解析" loading="lazy"></p>
 <p>③、对于char类型的cons.buf如果传入字符的ascll码的值为128，那么它存储的形式为10000000，编译器解析出来的就是-128（-128+0<em>64+...）用一个char类型的c来接收的话那么它解析出来会是-128，如果是unsigned char那么它解析出来的就是128（128+0</em>64+...）。</p>
 <p>④、所以如果用char c来接收的话那么对于128~255范围的字符永远无法正确解析，因为字符越界了。但是如果用int c接收的话，直接int解析出来还是-128，需要转换为unsigned char才能正确解析。这里用int接收目的就是为了提醒开发者需要进行类型转换如果用char接收开发者很容易执行if（c == 128）造成误判。</p>
 <p>补充：整型提升</p>
@@ -2276,7 +2276,7 @@
 </code></pre></figure><p>为什么要关中断：</p>
 <p>若不关中断：当前函数在执行while((ReadReg(LSR) &amp; LSR_TX_IDLE) == 0)（循环等待 LSR 空闲）时，UART 突然触发发送完成中断，CPU 暂停当前函数，跳去执行uartintr；uartintr会读取 LSR、甚至写入 THR，导致当前函数再次回到循环时，LSR 寄存器的状态已经被篡改，可能误判 “UART 仍忙”（实际已空闲）或 “UART 已空闲”（实际已被中断占用），最终导致发送逻辑错乱。还有就是与uartputc_sync初衷相违，uartputc_sync需要马上回显，但是中断会浪费时间。</p>
 <h2 id="s27"><span class="section-no">6.5</span> 控制台输入输出总结</h2>
-<p>![控制台输入输出](./xv6 book.assets/控制台输入输出.png)</p>
+<p><img src="xv6%20book.assets/%E6%8E%A7%E5%88%B6%E5%8F%B0%E8%BE%93%E5%85%A5%E8%BE%93%E5%87%BA.png" alt="控制台输入输出" loading="lazy"></p>
 <h2 id="s28"><span class="section-no">6.6</span> 设备驱动</h2>
 <p>​	驱动是操作系统中管理特定设备的代码，他有如下功能：1、配置设备相关的硬件，2、 告诉设备需要怎样执行，3、处理设备产生的中断，4、与等待设备 I/O 的进程进行交互。驱动程序的代码写起来可能很棘手，因为驱动程序与它所管理的设备会同时执行。此外，驱动 程序编写人员必须了解设备的硬件接口，但硬件接口可能是很复杂的，而且文档不够完善</p>
 <p>​	许多设备驱动程序在两个 context 中执行代码：上半部分(top half)在进程的内核线程中 运行，下半部分(bottom half)在中断时执行。上半部分是通过系统调用，如希望执行 I/O 的  read 和 write。这段代码可能会要求硬件开始一个操作（比如要求磁盘读取一个块）；然后代 码等待操作完成。最终设备完成操作并引发一个中断。驱动程序的中断处理程序，作为下半部分，推算出什么操作已经完成，如果合适的话，唤醒一个等待该操作的进程，并告诉硬件执行下一个操作。</p>
@@ -2307,7 +2307,7 @@
 <span class="source-row" data-line="16"><span class="source-text">    list = l;			<span class="hljs-comment">//将l作为全局链表的新表头</span></span></span>
 <span class="source-row" data-line="17"><span class="source-text">}</span></span>
 </code></pre></figure><p>如 果两个 CPU 同时执行 push，那么两个 CPU 可能都会执行图所示的第 15 行，然后其中 一个才执行第 16 行，这就会产生一个不正确的结果。这样就会出现两个 list 元素，将 next 设为 list 的前值。当对 list 的两次赋值发生在第 16 行时，第二次赋值将覆盖 第一次赋值；第一次赋值中涉及的元素将丢失。</p>
-<p>&lt;img src=&quot;./xv6 book.assets/竞争现象.png&quot; alt=&quot;竞争现象&quot; style=&quot;zoom:80%;&quot; /&gt;</p>
+<p><img src="xv6%20book.assets/%E7%AB%9E%E4%BA%89%E7%8E%B0%E8%B1%A1.png" alt="竞争现象" loading="lazy"></p>
 <p>解决措施是在14、15行前后添加加锁和解锁操作。但是锁会使得并行的程序转换为串行的程序，一个cpu持有锁，另一个cpu只能等待该cpu解锁之后取得锁才能访问公共数据，会减小运行效率。</p>
 <h2 id="s32"><span class="section-no">7.2</span> code：locks</h2>
 <p>理论上的加锁机制</p>
@@ -2502,7 +2502,7 @@
 </ul>
 <p>注意：1、cpu的时间片到达之后，cpu会默认切换回mian.c里面的scheduler，接下来要调度哪个进程都是由scheduler决定的！</p>
 <p>​	    2、并且本质上每个核心只能同时运行一个进程，再没有可以调度的进程的情况下，每个cpu都在运行调度器scheluder，我们把每个cpu的调度器叫做<strong>内核线程</strong>，xv6在启动的时候会给每个cpu分配一个内核栈，供每个cpu的调度器运行。并且保证这些不同cpu的调度器运行在自己的栈空间不互相干扰，如果多个cpu运行在同一个栈空间会出问题。</p>
-<p>![进程调度](./xv6 book.assets/进程调度.png)</p>
+<p><img src="xv6%20book.assets/%E8%BF%9B%E7%A8%8B%E8%B0%83%E5%BA%A6.png" alt="进程调度" loading="lazy"></p>
 <ul>
 <li>实现细节分析：</li>
 </ul>
@@ -2643,7 +2643,7 @@
 </code></pre></figure><p>可以看到yield也是调用sched函数切回scheduler，接下来的进程调度由shceduler决定。</p>
 <h2 id="s42"><span class="section-no">8.3</span> 跨进程加锁解锁</h2>
 <p>上文在睡眠锁分析sleep的时候提到了，在修改进程的属性前后要进行加锁和解锁操作。这里涉及到了进程锁，xv6进程调度中有一个特殊的现象：跨进程加锁和解锁</p>
-<p>&lt;img src=&quot;./xv6 book.assets/跨进程加锁解锁.png&quot; alt=&quot;跨进程加锁解锁&quot; style=&quot;zoom:80%;&quot; /&gt;</p>
+<p><img src="xv6%20book.assets/%E8%B7%A8%E8%BF%9B%E7%A8%8B%E5%8A%A0%E9%94%81%E8%A7%A3%E9%94%81.png" alt="跨进程加锁解锁" loading="lazy"></p>
 <p>（1）、可以看到旧进程在调度其他进程之前修改了进程的属性，所以在此之前需要加锁。执行sched切换去调度其他进程（在旧进程之中并没有进行解锁）那么他在哪个时候解锁呢？答案是在内核线程调度器scheduler中进行解锁。在进程调度中说过sched会切换回scheduler，要调度哪个进程由scheduler决定；旧进程在执行sched时会执行swtch，swtch会返回上下文到scheduler的c-&gt;proc=0这个地方继续执行，而scheduler里面的release释放的就是旧进程的锁。到此旧进程的加锁和解锁操作就已经完成了！</p>
 <p>​	那么新进程的加锁和解锁是怎么进行的，scheduler里的for循环在寻找进程之前都会进行加锁，如果不能调度会直接解锁，如果符合调度条件那么会通过swtch返回新进程的上下文也就是右图sched的下一条指令，可以看到之后的release对新进程进行了解锁。</p>
 <p>（2）、如果不进行跨进程加锁解锁会发生什么呢？也就是旧进程在sched之前解锁了会发生什么。</p>
@@ -2929,7 +2929,7 @@
 </ul>
 <h2 id="s48"><span class="section-no">9.1</span> 概述</h2>
 <p>1、文件系统分层</p>
-<p>![文件系统分层](./xv6 book.assets/文件系统分层.png)</p>
+<p><img src="xv6%20book.assets/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%88%86%E5%B1%82.png" alt="文件系统分层" loading="lazy"></p>
 <ul>
 <li>Disk层：直接与物理磁盘或者块设备交互，负责读写盘块。</li>
 <li>Buffer cache：作为磁盘与上层之间的缓存，将常用的磁盘块缓存在内存中，并同步访问它们，确保一个块只能同时被内核中的一个进程访问</li>
@@ -2940,7 +2940,7 @@
 <li>File descriptor：它为每个打开的文件提供一个整数 “句柄”，用户程序通过这个句柄来进行 read、write、close 等操作，无需关心底层的路径或磁盘细节。</li>
 </ul>
 <p>2、xv6磁盘分区：</p>
-<p>![xv6磁盘分区](./xv6 book.assets/xv6磁盘分区.png)</p>
+<p><img src="xv6%20book.assets/xv6%E7%A3%81%E7%9B%98%E5%88%86%E5%8C%BA.png" alt="xv6磁盘分区" loading="lazy"></p>
 <figure class="code " style="--digits:2ch"><figcaption><span>C　1 行</span><button data-wrap>换行</button><button data-copy>复制</button></figcaption><pre><code><span class="source-row" data-line="1"><span class="source-text">nmeta <span class="hljs-number">70</span> (boot, super, <span class="hljs-built_in">log</span> blocks <span class="hljs-number">30</span> inode blocks <span class="hljs-number">13</span>, bitmap blocks <span class="hljs-number">25</span>) blocks <span class="hljs-number">199930</span> total <span class="hljs-number">200000</span></span></span>
 </code></pre></figure><p>查看qeum的启动日志：文件系统的磁盘总数为200000块；70块元数据块（不存用户数据，只存文件系统管理信息）；数据块总数199930（200000-70）。</p>
 <ul>
@@ -3402,7 +3402,7 @@
 <h3 id="s-9-5-1"><span class="section-no">9.5.1</span> 磁盘上的dinode</h3>
 <p>磁盘上一个inode结构体占64个字节，<strong>每一个磁盘上的dinode都有一个编号</strong>可以准确计算出第n个dinode的位置为32 + n * 64/1024</p>
 <p>其结构体包含以下部分：</p>
-<p>&lt;img src=&quot;./xv6 book.assets/磁盘上inode结构体.png&quot; alt=&quot;磁盘上inode结构体&quot; style=&quot;zoom:50%;&quot; /&gt;</p>
+<p><img src="xv6%20book.assets/%E7%A3%81%E7%9B%98%E4%B8%8Ainode%E7%BB%93%E6%9E%84%E4%BD%93.png" alt="磁盘上inode结构体" loading="lazy"></p>
 <ul>
 <li>type：用于记录该inode对应磁盘上存储的文件类型，普通文件，目录或者设备文件。0表示空闲。</li>
 <li>nlink：用于统计inode的目录项数目，链接数，只有当链接数为0时才会释放磁盘上的inode及数据块</li>
